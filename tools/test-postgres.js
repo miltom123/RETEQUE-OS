@@ -116,7 +116,9 @@ async function run() {
   assert.equal(await sql('SELECT md5(public.rtq_snapshot()::text)'),fingerprint);
   console.log('Rollback de pedido/ítems e importación, fecha ausente y FK desconocida: PASS');
   const security=JSON.parse(await sql(`SELECT json_build_object('rls',(SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND c.relrowsecurity), 'policies',(SELECT count(*) FROM pg_policies WHERE schemaname='public'), 'publicAccess',has_table_privilege('anon','public.orders','SELECT'), 'publicRPC',has_function_privilege('authenticated','public.rtq_repository(text,jsonb)','EXECUTE'))`,false));
-  assert.deepEqual(security,{rls:5,policies:0,publicAccess:false,publicRPC:false});
+  // Las siete tablas (incluidas clientes y constancias) con RLS y sin políticas públicas
+  assert.deepEqual(security,{rls:7,policies:0,publicAccess:false,publicRPC:false});
+  assert.equal(await sql(`SELECT has_table_privilege('anon','public.customers','SELECT') OR has_table_privilege('anon','public.order_receipts','SELECT')`,false),'f','Clientes y constancias no son públicos');
   await assert.rejects(sql("SET LOCAL ROLE anon; SELECT * FROM public.orders",false));
   await assert.rejects(sql("SET LOCAL ROLE authenticated; SELECT public.rtq_snapshot()",false));
   assert.equal(await sql('GRANT SELECT ON public.orders TO anon; SET LOCAL ROLE anon; SELECT count(*) FROM public.orders; RESET ROLE; REVOKE SELECT ON public.orders FROM anon',false),'0');
@@ -148,8 +150,17 @@ async function run() {
   assert.deepEqual(limited.source,limited.destination);
   assert.equal(await sql("SELECT md5((COALESCE((SELECT jsonb_agg(to_jsonb(o)) FROM public.orders o),'[]'::jsonb) || COALESCE((SELECT jsonb_agg(to_jsonb(u)) FROM public.staff_users u),'[]'::jsonb))::text)"),privateBefore);
   console.log('Modo exclusivo catálogo/configuración: sin cambios en pedidos ni usuarios: PASS');
+  // La misma carga como SQL para el editor de Supabase (sin clave secreta): mismo resultado
+  const { execFileSync }=require('child_process');
+  await sql("DELETE FROM public.products WHERE id NOT IN (SELECT product_id FROM public.order_items WHERE product_id IS NOT NULL)");
+  const loadSql=execFileSync(process.execPath,[path.join(root,'tools','migrate-json-to-postgres.js'),dataDir,'--catalog-config-only','--sql'],{encoding:'utf8'});
+  assert.match(loadSql,/^-- Carta/); assert.ok(!/sb_secret|service_role/.test(loadSql),'El SQL no lleva claves');
+  await sql(loadSql,false);
+  assert.equal(Number(await sql('SELECT count(*) FROM public.products')),limited.source.products);
+  assert.equal(await sql("SELECT md5((COALESCE((SELECT jsonb_agg(to_jsonb(o)) FROM public.orders o),'[]'::jsonb) || COALESCE((SELECT jsonb_agg(to_jsonb(u)) FROM public.staff_users u),'[]'::jsonb))::text)"),privateBefore);
+  console.log('Carga de carta y configuración como SQL para el editor: PASS');
   const env={...process.env,RTQ_STORAGE:'postgres',SUPABASE_URL:url,SUPABASE_SECRET_KEY:'',SUPABASE_SERVICE_ROLE_KEY:key,RTQ_TEST_SQL_BRIDGE:url,RTQ_TEST_SUPABASE_LOCAL:''};
-  for(const name of ['test-backend.js','test-system.js','test-access.js','test-reports.js','test-pricing.js','test-web-orders.js']) await suite(name,env);
+  for(const name of ['test-backend.js','test-system.js','test-access.js','test-reports.js','test-pricing.js','test-web-orders.js','test-requirements.js']) await suite(name,env);
 }
 run().catch(error=>{console.error(error.message);process.exitCode=1;}).finally(async()=>{
   if(gateway) await new Promise(resolve=>gateway.close(resolve));

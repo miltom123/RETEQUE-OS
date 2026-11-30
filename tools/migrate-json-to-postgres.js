@@ -118,6 +118,20 @@ function warnings(snapshot) {
     unknownProductReferences:snapshot.orders.flatMap(o=>o.items).filter(i=>i.productId && !ids.has(i.productId)).length,
     missingUsersFile:snapshot.users.length === 0 };
 }
+// Carga de carta y configuración como una sola sentencia SQL para pegar en el editor de Supabase.
+// Así no hace falta copiar la clave secreta a ningún lado: el editor ya tiene la sesión del dueño.
+function catalogConfigSql(directory) {
+  const snapshot = loadSnapshot(directory, { catalogConfigOnly: true });
+  const products = JSON.stringify(snapshot.products);
+  const config = JSON.stringify(snapshot.config);
+  let tag = 'rtq';
+  while (products.includes(`$${tag}$`) || config.includes(`$${tag}$`)) tag += 'x';
+  return `-- Carta (${snapshot.products.length} productos) y configuración de la tienda. Generado por tools/migrate-json-to-postgres.js --sql.
+-- Reemplaza la carta y la configuración; no toca pedidos, clientes ni usuarios.
+SELECT public.rtq_import_catalog_config($${tag}$${products}$${tag}$::jsonb, $${tag}$${config}$${tag}$::jsonb);
+`;
+}
+
 async function migrate(directory, options = {}) {
   const snapshot = loadSnapshot(directory, options);
   const report = options.catalogConfigOnly
@@ -138,8 +152,13 @@ async function migrate(directory, options = {}) {
 async function main() {
   const args = process.argv.slice(2);
   const positional = args.filter(a=>!a.startsWith('--'));
-  if (positional.length !== 1 || args.some(a=>a.startsWith('--') && !['--dry-run','--catalog-config-only'].includes(a))) {
-    throw new Error('Uso: node tools/migrate-json-to-postgres.js <carpeta> [--dry-run] [--catalog-config-only]');
+  if (positional.length !== 1 || args.some(a=>a.startsWith('--') && !['--dry-run','--catalog-config-only','--sql'].includes(a))) {
+    throw new Error('Uso: node tools/migrate-json-to-postgres.js <carpeta> [--dry-run] [--catalog-config-only [--sql]]');
+  }
+  if (args.includes('--sql')) {
+    if (!args.includes('--catalog-config-only')) throw new Error('--sql solo está disponible junto con --catalog-config-only.');
+    process.stdout.write(catalogConfigSql(path.resolve(positional[0])));
+    return;
   }
   console.log(JSON.stringify(await migrate(path.resolve(positional[0]),{dryRun:args.includes('--dry-run'),catalogConfigOnly:args.includes('--catalog-config-only')}),null,2));
 }
