@@ -178,7 +178,25 @@ async function run() {
   const cancelledTry = await internal('/api/internal/whatsapp/confirm', { code: second.body.code, waId });
   assert.equal(cancelledTry.status, 409); assert.equal(cancelledTry.body.code, 'cancelled');
 
-  // 13. El historial persiste tras reiniciar (archivo o base de datos)
+  // 13. Los textos del flujo de n8n con las respuestas reales de la API (se ejecuta el código de sus nodos)
+  const workflow = JSON.parse(fs.readFileSync(path.join(root, 'automation', 'n8n', 'whatsapp-pedidos.workflow.json'), 'utf8'));
+  const codeOf = name => workflow.nodes.find(n => n.name === name).parameters.jsCode;
+  const runNode = (name, { json, ev }) => new Function('$json', '$', '$input', codeOf(name))(json, () => ({ item: { json: { body: ev } } }), { first: () => ({ json: { body: ev } }) });
+  const inbound = events().find(e => e.body.event === 'whatsapp.message_received').body;
+  const reply = runNode('Redactar confirmación', { json: confirmed.body, ev: inbound }).json;
+  assert.match(reply.text, new RegExp(code)); assert.ok(reply.text.includes('S/ 16.00')); assert.match(reply.text, /^¡Listo, Ana!/);
+  assert.equal(reply.waId, waId); assert.equal(reply.key, 'confirmacion-' + wamid);
+  assert.match(runNode('Redactar confirmación', { json: cancelledTry.body, ev: inbound }).json.text, /anulado o venció/);
+  assert.match(runNode('Redactar confirmación', { json: { ok: false, code: 'not_found' }, ev: inbound }).json.text, /No encontramos/);
+  const kitchenText = runNode('Redactar estado', { ev: statusEvent.body });
+  assert.equal(kitchenText.length, 1); assert.match(kitchenText[0].json.text, /en cocina/); assert.equal(kitchenText[0].json.statusText, 'ya está en cocina');
+  assert.deepEqual(runNode('Redactar estado', { ev: { ...statusEvent.body, status: 'new' } }), [], 'En estados sin aviso no se envía nada');
+  assert.match(runNode('Redactar ayuda', { ev: { ...inbound, activeOrderId: null } }).json.text, /RTQ-/);
+  const sendNode = workflow.nodes.find(n => n.name === 'Enviar por WhatsApp');
+  assert.ok(sendNode.parameters.url.endsWith('/api/internal/whatsapp/send'));
+  assert.ok(!JSON.stringify(workflow).match(/sb_secret|EAA[A-Za-z0-9]{20}/), 'El flujo no lleva claves');
+
+  // 14. El historial persiste tras reiniciar (archivo o base de datos)
   const restarted = createApp({ dataDir, logger: silent, storage: STORAGE, env, now: () => clock });
   const conversation = await restarted.repos.whatsapp.getConversation(waId);
   assert.equal(conversation.orderId, code); assert.equal(conversation.handoff, true);
