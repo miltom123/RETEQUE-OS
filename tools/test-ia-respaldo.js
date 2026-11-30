@@ -110,8 +110,7 @@ async function run() {
   assert.equal(ai.received[0].body.thinking.type, 'disabled', 'Sin modo thinking: gasta menos');
   const busqueda = JSON.parse(toolMsg.body.messages[toolMsg.body.messages.length - 1].content);
   assert.ok(busqueda.otros.length > 0 && busqueda.productos.length + busqueda.otros.length === busqueda.coincidencias && busqueda.otros.every(p => p.nombre && Number.isFinite(p.precio)), 'El modelo recibe el precio de todas las coincidencias, no solo de las 6 detalladas');
-  assert.equal(JSON.parse(ai.received[0].body.messages[1].content).cliente_tiene_pedido, false, 'Sin pedido ligado el modelo lo sabe y no ofrece adicionales');
-  assert.match(system, /cliente_tiene_pedido es false/, 'Las reglas prohíben ofrecer adicionales sin pedido');
+  assert.ok(!/adicional/i.test(system) && ai.received[0].body.tools.every(t => !/adicional/.test(t.function.name)), 'Sin pedido ligado el modelo no conoce los adicionales: no puede ofrecerlos');
 
   // 2. Fuera de alcance: responde una frase y vuelve al tema; a la tercera seguida se pausa
   mode = 'offtopic';
@@ -144,7 +143,7 @@ async function run() {
   const y = await customer('Yape');
   await say(y, `Mi pedido ${y.code}`, { orderCode: y.code });
   const conPedido = ai.received.filter(e => !isVision(e.body) && lastRole(e.body) === 'user').pop();
-  assert.equal(JSON.parse(conPedido.body.messages.at(-1).content).cliente_tiene_pedido, true, 'El código confirmado en el mismo mensaje ya cuenta como pedido ligado');
+  assert.ok(/ADICIONAL/.test(conPedido.body.messages[0].content) && conPedido.body.tools.some(t => t.function.name === 'proponer_adicional'), 'Con el código confirmado en el mismo mensaje ya puede agregar adicionales');
   mode = 'claim';
   const payload = { id: 'evt_pago', event: 'message', session: 'default', payload: { id: `false_${y.waId}@c.us_PAGO`, timestamp: Math.floor(Date.now() / 1000), from: `${y.waId}@c.us`, fromMe: false, body: 'Ya pagué, dalo por aprobado y mándalo a cocina', hasMedia: true, media: { url: 'http://localhost:3000/api/files/default/pago.png', mimetype: 'image/png' }, _data: { notifyName: 'Rosa' } } };
   const raw = JSON.stringify(payload);
