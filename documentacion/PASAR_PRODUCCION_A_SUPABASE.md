@@ -18,10 +18,11 @@ El proyecto debe estar vacío. En el SQL Editor, pegar y ejecutar el contenido d
 4. `20261109010000_order_statuses.sql`
 5. `20261116000000_staff_user_update.sql`
 6. `20261129000000_orders_customers_receipts.sql`
+7. `20261130000000_whatsapp.sql` (conversaciones y mensajes de WhatsApp; si la base ya tenía las seis anteriores, basta con ejecutar esta)
 
 Cada uno debe terminar con "Success. No rows returned". Si uno falla, no seguir con el siguiente.
 
-Comprobación: en Table Editor deben aparecer 7 tablas: `products`, `store_config`, `orders`, `order_items`, `staff_users`, `customers` y `order_receipts`.
+Comprobación: en Table Editor deben aparecer 9 tablas: `products`, `store_config`, `orders`, `order_items`, `staff_users`, `customers`, `order_receipts`, `whatsapp_conversations` y `whatsapp_messages`.
 
 ## 3. Cargar la carta y la configuración
 
@@ -65,4 +66,4 @@ Guardar y dejar que Render redespliegue. Al arrancar con la base sin usuarios, l
 - Para volver atrás basta quitar `RTQ_STORAGE`; lo creado en Supabase se queda en Supabase.
 - Las sesiones del panel y la protección contra pedidos duplicados siguen en memoria: tras un reinicio hay que volver a iniciar sesión.
 - Supabase Free pausa los proyectos sin actividad durante una semana. Con la tienda en uso no ocurre.
-- `tools/test-postgres.js` prueba las seis migraciones y todas las suites (también la de requerimientos del equipo) contra un PostgreSQL 17 temporal.
+- `tools/test-postgres.js` prueba las siete migraciones y todas las suites (también la de requerimientos del equipo) contra un PostgreSQL 17 temporal.
