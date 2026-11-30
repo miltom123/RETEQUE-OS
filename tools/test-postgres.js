@@ -117,8 +117,8 @@ async function run() {
   console.log('Rollback de pedido/ítems e importación, fecha ausente y FK desconocida: PASS');
   const security=JSON.parse(await sql(`SELECT json_build_object('rls',(SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND c.relrowsecurity), 'policies',(SELECT count(*) FROM pg_policies WHERE schemaname='public'), 'publicAccess',has_table_privilege('anon','public.orders','SELECT'), 'publicRPC',has_function_privilege('authenticated','public.rtq_repository(text,jsonb)','EXECUTE'))`,false));
   // Las nueve tablas (incluidas clientes, constancias y WhatsApp) con RLS y sin políticas públicas
-  assert.deepEqual(security,{rls:9,policies:0,publicAccess:false,publicRPC:false});
-  assert.equal(await sql(`SELECT has_table_privilege('anon','public.customers','SELECT') OR has_table_privilege('anon','public.order_receipts','SELECT') OR has_table_privilege('anon','public.whatsapp_messages','SELECT')`,false),'f','Clientes y constancias no son públicos');
+  assert.deepEqual(security,{rls:10,policies:0,publicAccess:false,publicRPC:false});
+  assert.equal(await sql(`SELECT has_table_privilege('anon','public.customers','SELECT') OR has_table_privilege('anon','public.order_receipts','SELECT') OR has_table_privilege('anon','public.whatsapp_messages','SELECT') OR has_table_privilege('anon','public.receipt_reviews','SELECT')`,false),'f','Clientes y constancias no son públicos');
   await assert.rejects(sql("SET LOCAL ROLE anon; SELECT * FROM public.orders",false));
   await assert.rejects(sql("SET LOCAL ROLE authenticated; SELECT public.rtq_snapshot()",false));
   assert.equal(await sql('GRANT SELECT ON public.orders TO anon; SET LOCAL ROLE anon; SELECT count(*) FROM public.orders; RESET ROLE; REVOKE SELECT ON public.orders FROM anon',false),'0');
@@ -160,7 +160,7 @@ async function run() {
   assert.equal(await sql("SELECT md5((COALESCE((SELECT jsonb_agg(to_jsonb(o)) FROM public.orders o),'[]'::jsonb) || COALESCE((SELECT jsonb_agg(to_jsonb(u)) FROM public.staff_users u),'[]'::jsonb))::text)"),privateBefore);
   console.log('Carga de carta y configuración como SQL para el editor: PASS');
   const env={...process.env,RTQ_STORAGE:'postgres',SUPABASE_URL:url,SUPABASE_SECRET_KEY:'',SUPABASE_SERVICE_ROLE_KEY:key,RTQ_TEST_SQL_BRIDGE:url,RTQ_TEST_SUPABASE_LOCAL:''};
-  for(const name of ['test-backend.js','test-system.js','test-access.js','test-reports.js','test-pricing.js','test-web-orders.js','test-requirements.js','test-whatsapp.js','test-ai.js']) await suite(name,env);
+  for(const name of ['test-backend.js','test-system.js','test-access.js','test-reports.js','test-pricing.js','test-web-orders.js','test-requirements.js','test-whatsapp.js','test-ai.js','test-whatsapp-carta.js','test-ia-respaldo.js','test-despacho.js','test-capturas.js']) await suite(name,env);
 }
 run().catch(error=>{console.error(error.message);process.exitCode=1;}).finally(async()=>{
   if(gateway) await new Promise(resolve=>gateway.close(resolve));

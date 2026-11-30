@@ -223,12 +223,35 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
    * Imagen recibida por WhatsApp: se guarda como constancia del pedido del cliente y se lee con la IA.
    * Para pago digital, es lo que hace pasar el pedido de "por confirmar" a "nuevo". Nunca verifica el pago.
    */
+  // Pedidos que podrían ser de esta captura: del mismo celular, con pago digital, sin verificar y sin cerrar
+  async function candidateOrders(waId) {
+    return (await repos.orders.getAll()).filter(o => waIdOfPhone(o.phone) === String(waId) && DIGITAL_RE.test(o.payMethod || '') &&
+      !o.payVerified && !['cancelled', 'delivered'].includes(o.status));
+  }
+
+  // Sin un pedido identificable la captura se guarda igual, pendiente de que el personal la revise y la asigne
+  async function holdForReview(message, reason, candidates) {
+    if (!repos.receiptReviews) return { state: 'no_order' };
+    const image = message.mediaUrl ? await downloadMedia(message.mediaUrl) : null;
+    if (!image) return { state: 'invalid_image' };
+    const id = 'REV-' + crypto.createHash('sha256').update(message.messageId).digest('hex').slice(0, 12).toUpperCase();
+    const review = await repos.receiptReviews.save({ id, messageId: message.messageId, waId: message.waId, reason, candidates: candidates.map(o => o.id), type: image.type, buffer: image.buffer, createdAt: nowIso() });
+    logger.log(`[WHATSAPP] Captura ${review.id} en revisión manual (${reason}).`);
+    return { state: 'review', reviewId: review.id, reason, candidates: candidates.length, duplicate: Boolean(review.duplicate) };
+  }
+
   async function processReceipt(message, conversation) {
     let order = null;
     const code = findOrderCode(message.text);
     const id = code || (conversation && conversation.orderId);
     if (id) order = await repos.orders.getById(id);
-    if (!order) return { state: 'no_order' };
+    if (!order && code) return { state: 'no_order' };
+    if (!order) {
+      // Asociación inequívoca: un solo pedido pendiente de pago con el celular de quien escribe
+      const candidates = await candidateOrders(message.waId);
+      if (candidates.length === 1) order = candidates[0];
+      else return holdForReview(message, candidates.length > 1 ? 'varios_pedidos' : 'sin_pedido', candidates);
+    }
     if (['cancelled', 'delivered'].includes(order.status)) return { state: 'closed', orderId: order.id };
     if (!DIGITAL_RE.test(order.payMethod || '')) return { state: 'not_digital', orderId: order.id, payMethod: order.payMethod };
     if (order.payVerified) return { state: 'already_verified', orderId: order.id };

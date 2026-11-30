@@ -237,7 +237,8 @@ async function run() {
   assert.equal(eventsOf(cash).pop().body.receipt.state, 'not_digital'); assert.ok(!(await orderOf(cash)).receipt);
   const nobody = stranger();
   assert.equal((await webhook(photo(nobody, `false_${nobody.waId}@c.us_IMG5`))).status, 200);
-  assert.equal(eventsOf(nobody).pop().body.receipt.state, 'no_order');
+  // Sin pedido identificable la captura no se pierde: queda en revisión manual para caja
+  assert.equal(eventsOf(nobody).pop().body.receipt.state, 'review'); assert.equal(eventsOf(nobody).pop().body.receipt.reason, 'sin_pedido');
   const lost = await customer('Yape');
   assert.equal((await webhook(photo(lost, `false_${lost.waId}@c.us_IMG6`, lost.code, 'malo.png'))).status, 200);
   assert.equal(eventsOf(lost).pop().body.receipt.state, 'invalid_image'); assert.equal((await orderOf(lost)).status, 'pending_confirmation');

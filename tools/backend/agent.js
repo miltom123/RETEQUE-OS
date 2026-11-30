@@ -81,6 +81,9 @@ function receiptText(r) {
       return text;
     }
     case 'no_order': return 'No encontramos un pedido tuyo pendiente de pago. Haz tu pedido en la web y envíanos el código RTQ-… junto con la captura.';
+    case 'review': return r.reason === 'varios_pedidos'
+      ? 'Recibimos tu captura. Como tienes más de un pedido pendiente, caja la revisará y la asignará al que corresponde. Si nos escribes el código RTQ-… del pedido, lo hacemos más rápido.'
+      : 'Recibimos tu captura y caja la revisará. No la pudimos asociar a un pedido: envíanos el código RTQ-… que te dio la web.';
     case 'not_digital': return `Tu pedido ${r.orderId} se paga ${String(r.payMethod || 'al recibirlo').toLowerCase()}, así que no necesitamos captura.`;
     case 'already_verified': return `El pago de tu pedido ${r.orderId} ya está verificado. ¡Gracias!`;
     case 'closed': return 'Ese pedido ya está cerrado. Si necesitas algo, escribe "asesor" y te atiende una persona.';
@@ -98,6 +101,7 @@ function confirmFact(code, c) {
   return `${base} Ese pedido ya estaba confirmado.`;
 }
 function receiptFact(r) {
+  if (r.state === 'review') return `El cliente envió una captura de pago que no se pudo asociar sin dudas a un pedido (${r.reason === 'varios_pedidos' ? 'tiene varios pedidos pendientes' : 'no hay un pedido identificable'}); quedó guardada para que caja la revise. Pídele el código RTQ-… del pedido.`;
   if (r.state !== 'saved') return `El cliente envió una imagen y no se pudo usar como comprobante (motivo: ${r.state}).`;
   let text = `El cliente envió la captura de pago del pedido ${r.orderId}; se guardó y pasó a caja para que la verifique.`;
   if (r.checks && r.checks.amountMatches === false && r.reading && r.reading.amount != null) text += ` El monto leído (${soles(r.reading.amount)}) no coincide con el total del pedido (${soles(r.total)}).`;

@@ -91,6 +91,64 @@
     }
 
     // Pedidos de la web en espera: caja los confirma cuando llega el WhatsApp con el código
+    // Capturas por revisar: llegan por WhatsApp sin un pedido identificable (o con varios posibles)
+    let RECEIPT_REVIEWS = [];
+    let reviewsTimer = null;
+    async function loadReceiptReviews() {
+      if (!window.adminAuthenticated) return;
+      try {
+        const res = await fetch('/api/receipt-reviews', { cache: 'no-store' });
+        if (res.status === 401) return;
+        if (res.ok) { RECEIPT_REVIEWS = (await res.json()).reviews || []; renderReceiptReviews(); }
+      } catch (e) {}
+      if (!reviewsTimer) reviewsTimer = setInterval(loadReceiptReviews, 30000);
+    }
+    function renderReceiptReviews() {
+      const box = document.getElementById('kds-receipt-reviews');
+      const list = document.getElementById('list-receipt-reviews');
+      if (!box || !list) return;
+      box.hidden = RECEIPT_REVIEWS.length === 0;
+      document.getElementById('count-receipt-reviews').textContent = RECEIPT_REVIEWS.length;
+      list.innerHTML = RECEIPT_REVIEWS.map(r => {
+        const id = encodeURIComponent(String(r.id || ''));
+        const minutes = r.createdAt ? Math.max(0, Math.round((Date.now() - Date.parse(r.createdAt)) / 60000)) : null;
+        const reason = r.reason === 'varios_pedidos' ? 'El cliente tiene varios pedidos pendientes' : 'Sin pedido identificable';
+        const candidates = (r.candidates || []).map(c => `<button class="btn btn-outline btn-sm" onclick="resolveReceiptReview('${id}', 'assign', '${encodeURIComponent(String(c))}')">Asignar a ${escapeHtml(c)}</button>`).join('');
+        return `<div class="kds-pending-web-card">
+          <div class="kds-pending-web-top">
+            <strong>${escapeHtml(r.id)}</strong>
+            <span class="kds-pending-web-muted">${minutes === null ? '' : minutes < 1 ? 'recién' : 'hace ' + minutes + ' min'}</span>
+          </div>
+          <div>WhatsApp +${escapeHtml(r.waId || '')} · <span class="kds-tag-pay kds-pay-amber">Pendiente de verificación</span></div>
+          <div class="kds-pending-web-muted">${escapeHtml(reason)}</div>
+          <div style="margin-top:6px;">📎 <a href="/api/receipt-reviews/${id}/image" target="_blank" rel="noopener noreferrer">Ver captura</a></div>
+          <div class="kds-pending-web-actions" style="flex-wrap:wrap; gap:6px;">
+            ${candidates}
+            <input type="text" id="review-code-${id}" class="form-control" placeholder="RTQ-…" maxlength="16" style="max-width:150px; height:32px;" aria-label="Código del pedido">
+            <button class="btn btn-outline btn-sm" onclick="resolveReceiptReview('${id}', 'assign')">Asignar</button>
+            <button class="btn btn-outline btn-sm" onclick="resolveReceiptReview('${id}', 'discard')">Descartar</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+    async function resolveReceiptReview(encodedId, action, encodedOrder) {
+      const id = decodeURIComponent(encodedId);
+      const input = document.getElementById('review-code-' + encodedId);
+      const orderId = encodedOrder ? decodeURIComponent(encodedOrder) : String(input && input.value || '').trim().toUpperCase();
+      if (action === 'assign' && !/^RTQ-[0-9A-F]{12}$/.test(orderId)) { showToast('Escribe el código RTQ-… del pedido.'); return; }
+      if (action === 'discard' && !confirm('¿Descartar esta captura? No se asignará a ningún pedido.')) return;
+      try {
+        const res = await fetch('/api/receipt-reviews/' + encodeURIComponent(id), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(action === 'assign' ? { action, orderId } : { action }) });
+        const data = await res.json();
+        if (res.status === 401) window.lockAdminApp();
+        if (!res.ok) throw new Error(data.error || 'No se pudo guardar.');
+        showToast(action === 'assign' ? 'Captura asignada a ' + orderId + '. Verifica el pago en el pedido.' : 'Captura descartada.');
+        RECEIPT_REVIEWS = RECEIPT_REVIEWS.filter(r => r.id !== id);
+        renderReceiptReviews();
+        if (window.startOrderSync) window.startOrderSync();
+      } catch (error) { showToast(error.message); }
+    }
+
     function renderPendingWebOrders() {
       const box = document.getElementById('kds-pending-web');
       const list = document.getElementById('list-pending-web');
@@ -147,6 +205,7 @@
 
       if (!cols.new) return; // Tab not in DOM yet
       renderPendingWebOrders();
+      if (!reviewsTimer) loadReceiptReviews(); else renderReceiptReviews();
 
       // DocumentFragments para agrupar inserciones en un único reflow por columna
       const fragments = {
@@ -735,6 +794,8 @@ ${cobro}`;
 window.handleKDSFilterChange = handleKDSFilterChange;
 window.resetKDSFilters = resetKDSFilters;
 window.renderKanban = renderKanban;
+window.resolveReceiptReview = resolveReceiptReview;
+window.loadReceiptReviews = loadReceiptReviews;
 window.isDigitalPay = isDigitalPay;
 window.payBadgeHtml = payBadgeHtml;
 window.verifyPayment = verifyPayment;

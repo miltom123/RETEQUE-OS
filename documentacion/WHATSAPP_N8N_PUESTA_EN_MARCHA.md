@@ -89,6 +89,15 @@ La API también responde `GET /api/internal/whatsapp/status` (con `x-rtq-token`)
 - El flujo de n8n "Despacho al motorizado" ya no manda mensajes al grupo: recibe `dispatch.offered` después de que WAHA aceptó y solo alerta al operador si nadie lo toma en los minutos configurados.
 - Para probar sin el grupo real, usa como destino un chat propio: `bash configurar.sh WAHA_GROUP_CHAT_ID` y escribe `51960665634@c.us`.
 
+## 4d. Capturas de Yape en el panel
+
+- Una imagen que llega por WhatsApp se asocia al pedido por el código RTQ-… del mensaje, por el pedido ligado a la conversación (el cliente ya envió su código) o, si no hay ninguno, por **un único** pedido pendiente de pago digital con el mismo celular.
+- Si no hay un pedido identificable o hay varios posibles, la captura **no se pierde**: queda en "Capturas por revisar" (arriba del tablero del panel) con el motivo y los pedidos candidatos. Caja la abre, la asigna al pedido correcto o la descarta. Al asignarla pasa a ser la constancia del pedido.
+- Toda captura queda **pendiente de verificación**: el pago lo verifica caja, nunca el bot ni la IA.
+- Las imágenes se guardan en el almacenamiento del proyecto: `order_receipts` y `receipt_reviews` en Supabase (`data/receipts` y `data/receipt-reviews` con JSON). Solo el personal con sesión las puede abrir; sin sesión o con la sesión de un cliente de la web la API responde 401.
+- La tabla `receipt_reviews` se crea con la migración `supabase/migrations/20261201000000_receipt_reviews.sql` (debe aplicarse antes de desplegar este cambio).
+- Un mensaje repetido por WAHA (mismo id) se procesa una sola vez, y un archivo que no es JPG, PNG o WEBP de hasta 3 MB no se guarda: el cliente recibe el aviso para enviar otra captura.
+
 ## 5. IA de DeepSeek: dudas y comprobantes de pago
 
 Qué plantilla responde en cada caso, qué datos recibe y cuándo deriva a una persona: ver [WHATSAPP_PLANTILLAS.md](WHATSAPP_PLANTILLAS.md).

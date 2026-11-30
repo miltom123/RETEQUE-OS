@@ -30,7 +30,7 @@ const { handleCustomers } = require('./routes/customers.routes');
 const { handleReceipts } = require('./routes/receipts.routes');
 const { handleDispatch } = require('./routes/dispatch.routes');
 const { CustomersRepository } = require('./repositories/customers.repository');
-const { ReceiptsRepository } = require('./repositories/receipts.repository');
+const { ReceiptsRepository, ReceiptReviewsRepository } = require('./repositories/receipts.repository');
 const { createCustomerAuth, loadSecret } = require('./customer-auth');
 const { createDispatcher } = require('./dispatch');
 const { createWhatsApp } = require('./whatsapp');
@@ -75,8 +75,9 @@ function createApp(options = {}) {
     const orders = new OrderRepository(paths.ordersFile, logger);
     const customers = new CustomersRepository(paths.dataDir);
     const receipts = new ReceiptsRepository(paths.dataDir);
+    const receiptReviews = new ReceiptReviewsRepository(paths.dataDir);
     const whatsapp = new WhatsappRepository(paths.dataDir);
-    repos = { users, config, catalog, orders, customers, receipts, whatsapp };
+    repos = { users, config, catalog, orders, customers, receipts, receiptReviews, whatsapp };
   }
 
   // Clientes y constancias van al mismo almacenamiento que los pedidos (archivos o PostgreSQL)
