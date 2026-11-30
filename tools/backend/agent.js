@@ -30,6 +30,20 @@ const SAFE_AMOUNT_TEXT = 'Para darte el precio exacto te paso con una persona de
 // El bot nunca da un pago por aprobado: si la respuesta lo afirma y el pedido no está verificado por caja, se reemplaza
 const PAY_CLAIM_RE = /\b(pago|pagos|captura|comprobante|yape|plin|transferencia)\b[^.!?]{0,60}\b(aprobad[oa]s?|verificad[oa]s?|validad[oa]s?|confirmad[oa]s?|aceptad[oa]s?)\b/;
 const PAY_PENDING_TEXT = 'Tu captura queda pendiente de revisión: caja verifica el pago y te avisamos por aquí apenas tu pedido pase a cocina.';
+// Mismo caso cuando el cliente todavía no mandó nada: decir "tu captura queda pendiente" lo daba por enviado
+const PAY_MISSING_TEXT = 'Todavía no recibimos la captura de tu pago: envíala por aquí y caja la verifica para pasar tu pedido a cocina.';
+// Cómo va el pedido, ya redactado: con solo el estado interno el modelo inventaba el motivo de la espera
+// ("no pasa a cocina porque el pago está por coordinar"). `new` es confirmado y en caja; cocina es `kitchen`.
+const SITUATION = {
+  pending_confirmation: o => (DIGITAL_RE.test(o.payMethod || '') && !o.receipt
+    ? 'Registrado; falta que el cliente envíe la captura del pago para que caja lo verifique.' : 'Registrado; caja todavía no lo confirma.'),
+  new: o => (DIGITAL_RE.test(o.payMethod || '') && !o.payVerified
+    ? 'Confirmado; la captura del pago llegó y caja la está revisando antes de pasarlo a cocina.' : 'Confirmado y recibido por caja; todavía no entra a preparación en cocina.'),
+  kitchen: () => 'En preparación en cocina.',
+  delivery: () => 'En camino con el motorizado.',
+  delivered: o => (o.mode === 'pickup' ? 'Listo para recoger en tienda, o ya recogido.' : 'Entregado.'),
+  cancelled: () => 'Anulado.',
+};
 const HELP_TEXT = '¡Hola! Para pedir entra a nuestra web y al terminar envíanos el código RTQ-… que te aparece. Si prefieres que te atienda una persona, escribe "asesor".';
 // Pedidos de la carta ("pásame la carta", "¿tienen menú?", "¿qué venden?"): se mandan el PDF oficial sin usar la IA.
 // Se mira el texto sin tildes ni signos; si habla de un pedido o trae un código, sigue su propia ruta.
@@ -119,7 +133,7 @@ const ITEMS = { items: { type: 'array', description: 'Productos pedidos', items:
 const TOOLS = [
   TOOL('buscar_carta', 'Busca productos de la carta con precios, presentaciones, extras y bebidas. Úsala SIEMPRE antes de dar un precio o disponibilidad.', { consulta: { type: 'string', description: 'palabra o frase, por ejemplo "tequeños de queso" o "pizza"' }, categoria: { type: 'string' } }),
   TOOL('info_negocio', 'Dirección, horario, formas de pago y cómo se hace un pedido.'),
-  TOOL('ver_mi_pedido', 'Estado, productos y total del pedido ligado a este cliente.'),
+  TOOL('ver_mi_pedido', 'Estado, productos y total del pedido ligado a este cliente. Para decir cómo va, usa el campo «situacion» tal como viene.'),
   TOOL('cotizar', 'Calcula el total de una lista de productos con los precios del servidor.', ITEMS, ['items']),
   TOOL('proponer_adicional', 'Prepara un adicional para el pedido del cliente (aún no lo crea). Devuelve el detalle y el total del adicional para mostrárselo y pedir su confirmación.', ITEMS, ['items']),
   TOOL('confirmar_adicional', 'Crea el adicional propuesto. Llámala SOLO cuando el cliente acaba de responder que sí a tu pregunta de confirmación.'),
@@ -214,7 +228,7 @@ function createAgent({ ai, repos, logger = console, now = Date.now, allow, confi
         case 'ver_mi_pedido': {
           const o = await linkedOrder(ctx.waId);
           if (!o) return { tiene_pedido: false };
-          return { tiene_pedido: true, codigo: o.id, estado: o.status, modo: o.mode, pago: o.payMethod, pago_verificado: Boolean(o.payVerified), comprobante_recibido: Boolean(o.receipt),
+          return { tiene_pedido: true, codigo: o.id, estado: o.status, situacion: SITUATION[o.status] ? SITUATION[o.status](o) : undefined, modo: o.mode, pago: o.payMethod, pago_verificado: Boolean(o.payVerified), comprobante_recibido: Boolean(o.receipt),
             total: o.total, productos: (o.items || []).map(i => ({ nombre: i.name, cantidad: i.qty, precio_unitario: i.price })), programado: o.scheduledFor || null };
         }
         case 'cotizar': {
@@ -294,7 +308,7 @@ function createAgent({ ai, repos, logger = console, now = Date.now, allow, confi
       }
       if (PAY_CLAIM_RE.test(plain(reply))) {
         const linked = await linkedOrder(ctx.waId).catch(() => null);
-        if (!linked || !linked.payVerified) reply = PAY_PENDING_TEXT;
+        if (!linked || !linked.payVerified) reply = linked && DIGITAL_RE.test(linked.payMethod || '') && !linked.receipt ? PAY_MISSING_TEXT : PAY_PENDING_TEXT;
       }
       if (reply.length > 600) reply = reply.slice(0, 600).replace(/[^.!?]*$/, '').trim() || reply.slice(0, 597) + '...';
       mem.turns.push({ role: 'user', content: JSON.stringify({ mensaje_del_cliente: ctx.text || '(sin texto)' }) }, { role: 'assistant', content: reply });
@@ -377,4 +391,4 @@ function createAgent({ ai, repos, logger = console, now = Date.now, allow, confi
   return { converse, TOOLS };
 }
 
-module.exports = { createAgent, HANDOFF_RE, AFFIRM_RE, amountsIn, confirmText, receiptText, wantsCarta, CARTA_TEXT, HELP_TEXT, PAY_PENDING_TEXT, SAFE_AMOUNT_TEXT };
+module.exports = { createAgent, HANDOFF_RE, AFFIRM_RE, amountsIn, confirmText, receiptText, wantsCarta, CARTA_TEXT, HELP_TEXT, PAY_PENDING_TEXT, PAY_MISSING_TEXT, SAFE_AMOUNT_TEXT };

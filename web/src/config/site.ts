@@ -19,5 +19,5 @@ export const siteConfig = {
   heroSubtitle: 'Con el sabor y la receta original de siempre ♡',
   deliveryNote: 'Delivery y forma de pago se coordinan por WhatsApp',
   paymentNote: 'Yape, Plin, transferencia o efectivo al recibir',
-  yape: { number: '912 266 950', holder: 'Retequeños' }, // confirmar
+  yape: { number: '912 266 950', holder: 'Retequeños' },
 };

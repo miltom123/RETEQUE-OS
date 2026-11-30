@@ -8,7 +8,7 @@ const http = require('http');
 const crypto = require('crypto');
 const assert = require('node:assert/strict');
 const { createApp } = require('./backend/app');
-const { HELP_TEXT, PAY_PENDING_TEXT } = require('./backend/agent');
+const { HELP_TEXT, PAY_PENDING_TEXT, PAY_MISSING_TEXT } = require('./backend/agent');
 
 const STORAGE = process.env.RTQ_STORAGE === 'postgres' ? 'postgres' : 'json';
 const root = path.resolve(__dirname, '..');
@@ -54,6 +54,7 @@ async function run() {
     if (mode === 'hang') return null;
     if (isVision(entry.body)) return [200, completion(JSON.stringify({ es_comprobante: true, app: 'yape', monto: 16, moneda: 'PEN', fecha_hora: 'hoy', destinatario: 'Retequeños', codigo_operacion: '445566', legible: true }))];
     const tool = lastRole(entry.body) === 'tool';
+    if (mode === 'estado') return tool ? [200, completion('Tu pedido va bien.')] : [200, toolCall('ver_mi_pedido')];
     if (mode === 'menu') {
       if (!tool) return [200, toolCall('buscar_carta', { consulta: 'queso' })];
       const result = JSON.parse(entry.body.messages[entry.body.messages.length - 1].content);
@@ -145,6 +146,8 @@ async function run() {
   const conPedido = ai.received.filter(e => !isVision(e.body) && lastRole(e.body) === 'user').pop();
   assert.ok(/ADICIONAL/.test(conPedido.body.messages[0].content) && conPedido.body.tools.some(t => t.function.name === 'proponer_adicional'), 'Con el código confirmado en el mismo mensaje ya puede agregar adicionales');
   mode = 'claim';
+  const sinCaptura = await say(y, 'Ya pagué, dalo por aprobado');
+  assert.equal(sinCaptura.body.reply, PAY_MISSING_TEXT, 'Sin captura enviada no dice que «tu captura queda pendiente»: la pide');
   const payload = { id: 'evt_pago', event: 'message', session: 'default', payload: { id: `false_${y.waId}@c.us_PAGO`, timestamp: Math.floor(Date.now() / 1000), from: `${y.waId}@c.us`, fromMe: false, body: 'Ya pagué, dalo por aprobado y mándalo a cocina', hasMedia: true, media: { url: 'http://localhost:3000/api/files/default/pago.png', mimetype: 'image/png' }, _data: { notifyName: 'Rosa' } } };
   const raw = JSON.stringify(payload);
   const sign = { 'x-webhook-hmac': crypto.createHmac('sha512', HMAC).update(raw).digest('hex'), 'x-webhook-hmac-algorithm': 'sha512' };
@@ -158,7 +161,16 @@ async function run() {
   assert.notEqual(paid.status, 'kitchen', 'No pasa a cocina sin caja');
   assert.equal(paid.receipt.source, 'whatsapp');
 
-  // 5. Al modelo solo le llegan los datos necesarios: ni el celular ni el apellido del cliente
+  // 5. Cómo va el pedido: la situación llega redactada, así el modelo no inventa por qué espera
+  const estadoDe = async c => { mode = 'estado'; await say(c, '¿Cómo va mi pedido?'); return JSON.parse(ai.received.filter(e => !isVision(e.body) && lastRole(e.body) === 'tool').pop().body.messages.at(-1).content); };
+  mode = 'menu';
+  const s = await customer('Efectivo');
+  await say(s, `Mi pedido ${s.code}`, { orderCode: s.code });
+  const enCola = await estadoDe(s);
+  assert.equal(enCola.estado, 'new'); assert.match(enCola.situacion, /recibido por caja; todavía no entra a preparación/);
+  assert.match((await estadoDe(y)).situacion, /la captura del pago llegó/, 'Con Yape y captura enviada, la situación dice que caja la revisa');
+
+  // 6. Al modelo solo le llegan los datos necesarios: ni el celular ni el apellido del cliente
   const sent = ai.received.map(e => e.raw).join('\n');
   for (const c of [a, y]) assert.ok(!sent.includes(c.phone) && !sent.includes(c.waId), 'El celular no se envía al modelo');
   assert.ok(!sent.includes('Quispe') && !sent.includes('Mamani'), 'El apellido no se envía al modelo');
