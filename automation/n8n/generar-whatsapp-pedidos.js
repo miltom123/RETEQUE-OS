@@ -42,7 +42,8 @@ const ev = $('Evento RETEQUE-OS').first().json.body;
 if (!r.reply) return [];
 // La clave de envío sale del id del mensaje de WAHA; se limpia y se acorta para que la API siempre la acepte
 const key = 'conv-' + String(ev.messageId || '').replace(/[^A-Za-z0-9._:@-]/g, '_').slice(0, 110);
-return [{ json: { waId: ev.waId, orderId: ev.activeOrderId || null, text: r.reply, key } }];` }, [1100, 240]);
+// attachment: 'carta' cuando el cliente pidió la carta (la API manda el PDF con el texto al pie)
+return [{ json: { waId: ev.waId, orderId: ev.activeOrderId || null, text: r.reply, key, attachment: r.attachment || null } }];` }, [1100, 240]);
 
 // --- Cambio de estado del pedido ---
 node('Redactar estado', 'code', 2, { mode: 'runOnceForAllItems', jsCode: `// Solo se escribe en los estados que le importan al cliente; en los demás no sale nada
@@ -60,7 +61,7 @@ return [{ json: { waId: ev.waId, orderId: ev.orderId, text, key: 'estado-' + ev.
 
 // Un solo nodo de envío. La API manda el texto por WAHA y no duplica: si el envío falla (WAHA caído,
 // sesión sin vincular) el nodo da error y reintenta 3 veces con la misma idempotencyKey.
-post('Enviar por WhatsApp', '/api/internal/whatsapp/send', `={{ JSON.stringify({ waId: $json.waId, orderId: $json.orderId, text: $json.text, idempotencyKey: $json.key }) }}`, [1320, 300],
+post('Enviar por WhatsApp', '/api/internal/whatsapp/send', `={{ JSON.stringify({ waId: $json.waId, orderId: $json.orderId, text: $json.text, idempotencyKey: $json.key, attachment: $json.attachment || undefined }) }}`, [1320, 300],
   { retryOnFail: true, maxTries: 3, waitBetweenTries: 4000 }, {});
 
 const link = to => [{ node: to, type: 'main', index: 0 }];

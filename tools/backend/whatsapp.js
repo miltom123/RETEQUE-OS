@@ -371,11 +371,41 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
    * Envío pedido por n8n. La misma idempotencyKey nunca envía dos veces: un reintento devuelve el
    * mensaje ya enviado y, si el primer intento sigue en curso, responde 409 para que n8n espere.
    */
-  async function send({ waId, text, orderId, idempotencyKey }) {
-    if (!WA_ID_RE.test(String(waId || ''))) throw new WhatsAppError('Número de WhatsApp inválido.');
+  // Un envío a WAHA: devuelve el id del mensaje o lanza WhatsAppError (502) si WAHA no responde o lo rechaza
+  async function wahaSend(route, payload) {
+    let res, data = {};
+    try {
+      res = await waha(route, { method: 'POST', body: JSON.stringify({ session, ...payload }) });
+      try { data = await res.json(); } catch (e) {}
+    } catch {
+      throw new WhatsAppError('WAHA no respondió. Se puede reintentar con la misma idempotencyKey.', 502, 'waha_unavailable');
+    }
+    if (!res.ok) {
+      const detail = String((data && (data.message || data.error)) || `HTTP ${res.status}`).slice(0, 200);
+      logger.warn(`[WHATSAPP] WAHA rechazó un envío: ${detail}`);
+      throw new WhatsAppError(`WAHA rechazó el mensaje: ${detail}`, 502, 'waha_rejected');
+    }
+    const rawId = (data && (typeof data.id === 'string' ? data.id : data.id && data.id._serialized)) || (data && data._data && data._data.id && data._data.id._serialized);
+    return rawId ? String(rawId).slice(0, 200) : '';
+  }
+
+  // Carta oficial: WAHA la descarga de la API por la red interna; el cliente recibe el PDF y, si no se puede, el enlace
+  const cartaFile = String(env.RTQ_CARTA_URL || 'http://api:3000/carta/carta-2026.pdf');
+  const cartaPublic = `${String(env.RTQ_PUBLIC_URL || '').replace(/\/$/, '')}/carta/carta-2026.pdf`;
+  const ATTACHMENTS = { carta: { url: cartaFile, filename: 'Carta Retequeños 2026.pdf', mimetype: 'application/pdf' } };
+
+  /**
+   * Envío pedido por n8n (o por el despacho). La misma idempotencyKey nunca envía dos veces: un reintento devuelve
+   * el mensaje ya enviado y, si el primer intento sigue en curso, responde 409 para que n8n espere.
+   * `chatId` permite escribir a un grupo (…@g.us); `attachment: 'carta'` manda el PDF de la carta con el texto al pie.
+   */
+  async function send({ waId, chatId, text, orderId, idempotencyKey, attachment }) {
+    const target = chatId ? String(chatId) : `${waId}@c.us`;
+    if (chatId ? !/^[0-9]{8,30}(-[0-9]{6,20})?@(g\.us|c\.us)$/.test(target) : !WA_ID_RE.test(String(waId || ''))) throw new WhatsAppError('Número de WhatsApp inválido.');
     const key = String(idempotencyKey || '');
     // Acepta "@" porque las respuestas se identifican con el id del mensaje de WAHA (false_519...@c.us_3EB0...)
     if (!/^[A-Za-z0-9._:@-]{8,120}$/.test(key)) throw new WhatsAppError('Falta idempotencyKey (8 a 120 caracteres).');
+    if (attachment != null && !ATTACHMENTS[attachment]) throw new WhatsAppError('Adjunto desconocido.');
     const previous = await repos.whatsapp.findOutbound(key);
     if (previous) return { ok: true, duplicate: true, messageId: previous.id, kind: previous.kind };
     const body = text == null ? '' : sanitizeString(String(text)).slice(0, 4096);
@@ -384,25 +414,28 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
     if (inFlight.has(key)) throw new WhatsAppError('Ese envío ya está en curso.', 409, 'in_flight');
     inFlight.add(key);
     try {
-      let res, data = {};
-      try {
-        res = await waha('/api/sendText', { method: 'POST', body: JSON.stringify({ session, chatId: `${waId}@c.us`, text: body }) });
-        try { data = await res.json(); } catch (e) {}
-      } catch {
-        throw new WhatsAppError('WAHA no respondió. Se puede reintentar con la misma idempotencyKey.', 502, 'waha_unavailable');
+      let kind = 'text', rawId;
+      if (attachment) {
+        try {
+          rawId = await wahaSend('/api/sendFile', { chatId: target, file: ATTACHMENTS[attachment], caption: body });
+          kind = 'document';
+        } catch (error) {
+          // Si WAHA no puede adjuntar el archivo, el cliente igual recibe la carta como enlace
+          if (error.code !== 'waha_rejected') throw error;
+          rawId = await wahaSend('/api/sendText', { chatId: target, text: cartaPublic.startsWith('http') ? `${body}\n${cartaPublic}` : body });
+          kind = 'text';
+        }
+      } else {
+        rawId = await wahaSend('/api/sendText', { chatId: target, text: body });
       }
-      if (!res.ok) {
-        const detail = String((data && (data.message || data.error)) || `HTTP ${res.status}`).slice(0, 200);
-        logger.warn(`[WHATSAPP] WAHA rechazó un envío: ${detail}`);
-        throw new WhatsAppError(`WAHA rechazó el mensaje: ${detail}`, 502, 'waha_rejected');
-      }
-      const rawId = (data && (typeof data.id === 'string' ? data.id : data.id && data.id._serialized)) || (data && data._data && data._data.id && data._data.id._serialized);
-      const messageId = rawId ? String(rawId).slice(0, 200) : `out-${key}`;
+      const messageId = rawId || `out-${key}`;
+      // La tabla guarda celulares; un grupo (…@g.us) queda con 00000000 como destinatario y su clave de envío
+      const recipient = chatId ? (WA_ID_RE.test(target.split('@')[0]) ? target.split('@')[0] : '0'.repeat(8)) : String(waId);
       await repos.whatsapp.recordOutbound({
-        messageId, waId: String(waId), orderId: orderId ? String(orderId).slice(0, 40) : null,
-        kind: 'text', text: body.slice(0, 1000), idempotencyKey: key, at: nowIso(),
+        messageId, waId: recipient, orderId: orderId ? String(orderId).slice(0, 40) : null,
+        kind, text: body.slice(0, 1000), idempotencyKey: key, at: nowIso(),
       });
-      return { ok: true, duplicate: false, messageId, kind: 'text' };
+      return { ok: true, duplicate: false, messageId, kind };
     } finally { inFlight.delete(key); }
   }
 
@@ -435,7 +468,7 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
     catch (error) { if (error.status === 400) throw new WhatsAppError('Evento inválido.', 400, 'invalid'); throw error; }
   }
 
-  return { config, isServiceRequest, handleInbound, confirmOrder, context, setHandoff, send, sessionState, statusChanged, converse };
+  return { config, isServiceRequest, handleInbound, confirmOrder, context, setHandoff, send, sessionState, statusChanged, converse, cartaPublic };
 }
 
 module.exports = { createWhatsApp, verifySignature, parseWebhook, findOrderCode, waIdOfPhone, WhatsAppError };

@@ -71,6 +71,15 @@ La API también responde `GET /api/internal/whatsapp/status` (con `x-rtq-token`)
 - Si WAHA no responde o la sesión no está vinculada, el envío da error 502 y n8n lo reintenta; nada queda registrado como enviado.
 - Si el remitente llega como `@lid`, la API busca su celular en WAHA (`GET /api/{session}/lids/{lid}`); si no se conoce, el mensaje se ignora con un aviso en el registro.
 
+## 4b. La carta por WhatsApp
+
+- Cuando el cliente pide la carta ("pásame la carta", "¿tienen menú?", "¿qué venden?"), la API responde con una plantilla fija, sin IA, y n8n pide el envío con `attachment: "carta"`. La API manda el PDF por WAHA (`/api/sendFile`) con el texto al pie.
+- El PDF oficial está en `app/carta/carta-2026.pdf` (versión liviana de "CARTA 2026.pdf", 3,4 MB). WAHA lo descarga de la API por la red interna (`RTQ_CARTA_URL`, por defecto `http://api:3000/carta/carta-2026.pdf`) y el cliente también puede abrirlo en `https://<API_HOST>/carta/carta-2026.pdf`.
+- Si WAHA no puede adjuntar el archivo, el cliente recibe el mismo texto con el enlace público.
+- La carta es informativa: los precios y la disponibilidad siguen saliendo del catálogo de RETEQUE-OS al armar el pedido.
+- Si el mensaje trae un código RTQ-… o habla de un pedido, sigue su propia ruta (confirmación o estado) y no se manda la carta.
+- Para cambiar la carta, reemplaza el PDF con el mismo nombre y vuelve a desplegar la API.
+
 ## 5. IA de DeepSeek: dudas y comprobantes de pago
 
 La IA **conversa con el cliente**: contesta las dudas de la carta, el estado del pedido y los pagos, agrega adicionales y lee las capturas de pago. Vive en la API (`tools/backend/agent.js`); **n8n solo entrega** el texto que la API devuelve. Es opcional: sin `DEEPSEEK_API_KEY` el cliente recibe textos fijos y todo sigue funcionando. La IA propone y el código decide y limita.

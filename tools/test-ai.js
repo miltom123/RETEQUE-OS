@@ -389,7 +389,7 @@ async function run() {
   const codeOf = name => workflow.nodes.find(n => n.name === name).parameters.jsCode;
   const runNode = (name, { input, ev }) => new Function('$json', '$', '$input', codeOf(name))(input, () => ({ item: { json: { body: ev } }, first: () => ({ json: { body: ev } }) }), { first: () => ({ json: input }) });
   const evt = { waId: e.waId, messageId: 'M9', activeOrderId: e.code };
-  assert.deepEqual(runNode('Preparar mensaje', { input: { ok: true, reply: 'Hola Ana' }, ev: evt })[0].json, { waId: e.waId, orderId: e.code, text: 'Hola Ana', key: 'conv-M9' });
+  assert.deepEqual(runNode('Preparar mensaje', { input: { ok: true, reply: 'Hola Ana' }, ev: evt })[0].json, { waId: e.waId, orderId: e.code, text: 'Hola Ana', key: 'conv-M9', attachment: null });
   assert.deepEqual(runNode('Preparar mensaje', { input: { ok: true, reply: null }, ev: evt }), [], 'Sin respuesta no se envía nada');
   const kitchenText = runNode('Redactar estado', { input: { body: { orderId: e.code, status: 'kitchen', waId: e.waId, mode: 'pickup' } } });
   assert.equal(kitchenText.length, 1); assert.match(kitchenText[0].json.text, /en cocina/); assert.equal(kitchenText[0].json.key, `estado-${e.code}-kitchen`);

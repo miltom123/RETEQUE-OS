@@ -28,6 +28,12 @@ const MEMORY_MS = 3 * 60 * 60 * 1000;
 const PROPOSAL_MS = 15 * 60 * 1000;
 const SAFE_AMOUNT_TEXT = 'Para darte el precio exacto te paso con una persona del equipo, en un momento te responden por aquí.';
 const HELP_TEXT = '¡Hola! Para pedir entra a nuestra web y al terminar envíanos el código RTQ-… que te aparece. Si prefieres que te atienda una persona, escribe "asesor".';
+// Pedidos de la carta ("pásame la carta", "¿tienen menú?", "¿qué venden?"): se mandan el PDF oficial sin usar la IA.
+// Se mira el texto sin tildes ni signos; si habla de un pedido o trae un código, sigue su propia ruta.
+const CARTA_RE = /\b(carta|cartas|menu|menus|catalogo)\b|\bque (venden|ofrecen|tienen)\b/;
+const NOT_CARTA_RE = /\b(pedido|orden|estado|demora|llega|pague|pago)\b/;
+const CARTA_TEXT = 'Aquí tienes nuestra carta 2026 📄. Para pedir, arma tu pedido en la web y envíanos el código RTQ-… que te aparece; los precios y la disponibilidad se confirman ahí. ¿Te ayudo con algo más?';
+const wantsCarta = text => { const t = plain(text); return CARTA_RE.test(t) && !NOT_CARTA_RE.test(t); };
 
 const soles = n => 'S/ ' + Number(n || 0).toFixed(2);
 const plain = value => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -299,6 +305,11 @@ function createAgent({ ai, repos, logger = console, now = Date.now, allow, confi
       return done({ ok: true, reply: 'Te comunicamos con una persona del equipo. En un momento te responden por aquí.', handoff: true, source: 'fixed' });
     }
 
+    // La carta oficial la manda el código (PDF por WAHA); los precios siguen saliendo del catálogo del sistema
+    if (!event.orderCode && !event.receipt && kind === 'text' && wantsCarta(text)) {
+      return done({ ok: true, reply: CARTA_TEXT, handoff: false, source: 'template', template: 'carta', attachment: 'carta' });
+    }
+
     // Lo que el código hace sin IA: confirmar el pedido por su código y dar por recibida la captura
     const facts = [], fallback = [];
     if (event.orderCode) {
@@ -340,4 +351,4 @@ function createAgent({ ai, repos, logger = console, now = Date.now, allow, confi
   return { converse, TOOLS };
 }
 
-module.exports = { createAgent, HANDOFF_RE, AFFIRM_RE, amountsIn, confirmText, receiptText };
+module.exports = { createAgent, HANDOFF_RE, AFFIRM_RE, amountsIn, confirmText, receiptText, wantsCarta, CARTA_TEXT };

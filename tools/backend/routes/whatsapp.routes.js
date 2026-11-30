@@ -57,7 +57,8 @@ async function handleWhatsapp({ req, res, pathname }, { whatsapp, logger }) {
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'Método no permitido.' });
     const body = await readJsonBody(req, 32 * 1024);
     if (pathname === '/api/internal/whatsapp/confirm') return sendJson(res, 200, await whatsapp.confirmOrder(body.code, body.waId));
-    if (pathname === '/api/internal/whatsapp/send') return sendJson(res, 200, await whatsapp.send(body));
+    // n8n solo escribe a clientes (waId); los grupos los usa el despacho desde la API
+    if (pathname === '/api/internal/whatsapp/send') return sendJson(res, 200, await whatsapp.send({ waId: body.waId, text: body.text, orderId: body.orderId, idempotencyKey: body.idempotencyKey, attachment: body.attachment || undefined }));
     if (pathname === '/api/internal/whatsapp/handoff') return sendJson(res, 200, await whatsapp.setHandoff(body.waId, body.active));
     if (pathname === '/api/internal/whatsapp/converse') return sendJson(res, 200, await whatsapp.converse(body));
     return sendJson(res, 404, { error: 'Ruta no encontrada.' });
