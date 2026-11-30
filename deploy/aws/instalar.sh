@@ -70,6 +70,8 @@ if [ ! -f "$ENV_FILE" ]; then
   ask_secret RTQ_ADMIN_PASSWORD "Contraseña para el usuario administrador del panel (8+)" 8
   ask_secret RTQ_CAJA_PASSWORD "Contraseña para el usuario caja (8+)" 8
   ask_secret WAHA_DASHBOARD_PASSWORD "Contraseña para el panel de WAHA, donde se escanea el QR (8+)" 8
+  echo "IA de DeepSeek para responder dudas y leer comprobantes (opcional: Enter para dejarla apagada)."
+  ask_secret DEEPSEEK_API_KEY "Clave de API de DeepSeek" 0
   read -rp "¿Usar Supabase como base de datos? (s/N): " USE_PG
   if [[ "${USE_PG,,}" == s* ]]; then
     echo "RTQ_STORAGE=postgres" >> "$ENV_FILE"
@@ -88,6 +90,8 @@ else
     { echo "WAHA_HOST=$WAHA_HOST"; echo "WAHA_API_KEY=$(random 24)"; echo "WAHA_HOOK_HMAC_KEY=$(random 32)"; echo "WAHA_DASHBOARD_USERNAME=admin"; } >> "$ENV_FILE"
     ask_secret WAHA_DASHBOARD_PASSWORD "Contraseña para el panel de WAHA (8+)" 8
   fi
+  # Instalaciones anteriores sin la clave de la IA: queda apagada hasta cargarla con configurar.sh DEEPSEEK_API_KEY
+  grep -q '^DEEPSEEK_API_KEY=' "$ENV_FILE" || echo 'DEEPSEEK_API_KEY=' >> "$ENV_FILE"
 fi
 
 say "6/6 Levantando API, n8n y Caddy"
@@ -114,5 +118,6 @@ Listo. En unos segundos Caddy obtiene los certificados HTTPS.
   WAHA:           https://$WAHA_HOST/dashboard   (aquí se escanea el QR del número de WhatsApp)
 
 Estado de WhatsApp en cualquier momento:   bash $DIR/deploy/aws/waha-sesion.sh
+Prueba de la IA (clave de DeepSeek):    bash $DIR/deploy/aws/ia-probar.sh
 Para cambiar una clave después:            bash $DIR/deploy/aws/configurar.sh NOMBRE_DE_VARIABLE
 EOF

@@ -366,6 +366,25 @@
     // Pagos sin pasarela (feedback entrevista): Yape / Plin / transferencia se confirman a mano con la captura
     function isDigitalPay(ord) { return /yape|plin|transfer/i.test(ord.payMethod || ''); }
 
+    // Lo que leyó la IA de la captura y lo que el código comparó; caja sigue verificando el pago (RFI-13)
+    function receiptReadingHtml(receipt) {
+      if (!receipt || receipt.source !== 'whatsapp' && !receipt.reading) return '';
+      const origin = receipt.source === 'whatsapp' ? ' · llegó por WhatsApp' : '';
+      const rd = receipt.reading;
+      if (!rd) return `<div style="margin-top:6px; font-size:12px; color:var(--text-muted);">Lectura automática no disponible${origin}: revisa la imagen.</div>`;
+      const ck = receipt.checks || {};
+      const mark = v => v === true ? '✔' : v === false ? '✖' : '?';
+      const review = ck.isPayment === false || ck.amountMatches !== true || ck.recipientMatches === false || ck.operationUsed === true;
+      const parts = [
+        `Monto leído: <strong>${rd.amount != null ? 'S/ ' + Number(rd.amount).toFixed(2) : 'no se leyó'}</strong> ${mark(ck.amountMatches)}`,
+        rd.recipient ? `Destinatario: ${escapeHtml(rd.recipient)} ${mark(ck.recipientMatches)}` : '',
+        rd.operation ? `Operación: ${escapeHtml(rd.operation)}${ck.operationUsed ? ' <strong>⚠ ya usada en otro pedido</strong>' : ''}` : '',
+        rd.date ? `Fecha: ${escapeHtml(rd.date)}` : '',
+        ck.isPayment === false ? '<strong>⚠ La imagen no parece una constancia de pago</strong>' : '',
+      ].filter(Boolean).join(' · ');
+      return `<div style="margin-top:6px; padding:8px 12px; border-left:3px solid ${review ? '#D97706' : '#13A24D'}; background:${review ? '#FFF8EE' : '#F0FBF4'}; font-size:12px; color:#3B3835;">🤖 ${parts}${origin}<br><span style="color:var(--text-muted);">Lectura automática: compárala con la imagen antes de verificar.</span></div>`;
+    }
+
     function payBadgeHtml(ord) {
       if (isDigitalPay(ord)) {
         const cleanId = encodeURIComponent(String(ord.id || ''));
@@ -462,6 +481,7 @@
           <div style="font-size:13px; color:var(--text-main); margin-top:2px;">📞 ${safePhone}</div>
           ${ord.scheduledFor ? `<div style="margin-top:6px; font-weight:700; color:var(--primary);">📅 Programado para: ${escapeHtml(scheduleLabel(ord))}</div>` : ''}
           ${ord.receipt ? `<div style="margin-top:6px;">📎 <a href="/api/pedidos/${encodeURIComponent(ord.id)}/receipt" target="_blank" rel="noopener noreferrer" style="color:var(--info); font-weight:700;">Ver constancia de pago</a> <span style="color:var(--text-muted); font-size:12px;">(subida ${escapeHtml(new Date(ord.receipt.uploadedAt).toLocaleString('es-PE', { timeZone: 'America/Lima' }))})</span></div>` : (isDigitalPay(ord) && !ord.payVerified ? '<div style="margin-top:6px; color:var(--text-muted); font-size:12px;">📎 El cliente aún no adjuntó constancia: pídela por WhatsApp.</div>' : '')}
+          ${receiptReadingHtml(ord.receipt)}
           ${safeNotes ? `<div style="margin-top:8px; padding:8px 12px; background:#FFF8EE; border-left:3px solid var(--gold); font-size:12px; color:#6B6662;"><strong>Nota del cliente:</strong> ${safeNotes}</div>` : ''}
         </div>
 

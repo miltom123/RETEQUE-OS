@@ -223,7 +223,7 @@ async function run() {
 
   // 13. Estado de la sesión (para saber si falta vincular el QR)
   assert.equal((await call('/api/internal/whatsapp/status')).status, 401);
-  assert.deepEqual((await internal('/api/internal/whatsapp/status')).body, { session: 'default', status: 'WORKING', lastEvent: 'WORKING' });
+  assert.deepEqual((await internal('/api/internal/whatsapp/status')).body, { session: 'default', status: 'WORKING', lastEvent: 'WORKING', ai: { enabled: false, chatModel: 'deepseek-flash', visionModel: 'deepseek-flash' } });
   sessionStatus.status = 'SCAN_QR_CODE';
   assert.equal((await internal('/api/internal/whatsapp/status')).body.status, 'SCAN_QR_CODE');
   wahaDown = true;
@@ -237,21 +237,26 @@ async function run() {
   const cancelledTry = await internal('/api/internal/whatsapp/confirm', { code: second.body.code, waId });
   assert.equal(cancelledTry.status, 409); assert.equal(cancelledTry.body.code, 'cancelled');
 
-  // 15. Los textos del flujo de n8n con las respuestas reales de la API (se ejecuta el código de sus nodos)
+  // 15. Sin IA, converse() contesta con los textos fijos de la API (n8n solo los entrega)
+  const inbound = events().find(e => e.body.event === 'whatsapp.message_received').body;
+  assert.equal((await internal('/api/internal/whatsapp/converse', { ...inbound, messageId: 'conv-pausado' })).body.source, 'handoff', 'Con una persona atendiendo el bot calla');
+  await internal('/api/internal/whatsapp/handoff', { waId, active: false });
+  const fixed = await internal('/api/internal/whatsapp/converse', { ...inbound, messageId: 'conv-fijo-1', orderCode: code });
+  assert.equal(fixed.status, 200); assert.equal(fixed.body.source, 'fallback'); assert.equal(fixed.body.fallback, 'ai_disabled');
+  assert.match(fixed.body.reply, new RegExp(code)); assert.match(fixed.body.reply, /^Tu pedido ya estaba confirmado, Ana!/); assert.ok(fixed.body.reply.includes('S/ 16.00'));
+  const cancelledText = await internal('/api/internal/whatsapp/converse', { waId, messageId: 'conv-fijo-2', kind: 'text', text: 'x', orderCode: second.body.code });
+  assert.match(cancelledText.body.reply, /anulado o venció/);
+  assert.match((await internal('/api/internal/whatsapp/converse', { waId, messageId: 'conv-fijo-3', kind: 'text', text: 'x', orderCode: 'RTQ-000000000000' })).body.reply, /No encontramos/);
+  const help = await internal('/api/internal/whatsapp/converse', { waId: '519' + (Number(unique) + 7).toString().slice(-8), messageId: 'conv-fijo-4', kind: 'text', text: 'hola' });
+  assert.match(help.body.reply, /RTQ-/, 'Sin IA sale la ayuda fija');
+  // Los avisos de estado siguen siendo plantillas fijas de n8n
   const workflow = JSON.parse(fs.readFileSync(path.join(root, 'automation', 'n8n', 'whatsapp-pedidos.workflow.json'), 'utf8'));
   const codeOf = name => workflow.nodes.find(n => n.name === name).parameters.jsCode;
-  const runNode = (name, { json, ev }) => new Function('$json', '$', '$input', codeOf(name))(json, () => ({ item: { json: { body: ev } } }), { first: () => ({ json: { body: ev } }) });
-  const inbound = events().find(e => e.body.event === 'whatsapp.message_received').body;
-  const reply = runNode('Redactar confirmación', { json: confirmed.body, ev: inbound }).json;
-  assert.match(reply.text, new RegExp(code)); assert.ok(reply.text.includes('S/ 16.00')); assert.match(reply.text, /^¡Listo, Ana!/);
-  assert.equal(reply.waId, waId); assert.equal(reply.key, 'confirmacion-' + messageId);
-  assert.match(runNode('Redactar confirmación', { json: cancelledTry.body, ev: inbound }).json.text, /anulado o venció/);
-  assert.match(runNode('Redactar confirmación', { json: { ok: false, code: 'not_found' }, ev: inbound }).json.text, /No encontramos/);
+  const runNode = (name, { ev }) => new Function('$json', '$', '$input', codeOf(name))({}, () => ({ item: { json: { body: ev } } }), { first: () => ({ json: { body: ev } }) });
   const kitchenText = runNode('Redactar estado', { ev: statusEvent.body });
   assert.equal(kitchenText.length, 1); assert.match(kitchenText[0].json.text, /en cocina/);
   assert.equal(kitchenText[0].json.key, `estado-${code}-kitchen`, 'La clave evita avisar dos veces el mismo estado');
   assert.deepEqual(runNode('Redactar estado', { ev: { ...statusEvent.body, status: 'new' } }), [], 'En estados sin aviso no se envía nada');
-  assert.match(runNode('Redactar ayuda', { ev: { ...inbound, activeOrderId: null } }).json.text, /RTQ-/);
   const sendNode = workflow.nodes.find(n => n.name === 'Enviar por WhatsApp');
   assert.ok(sendNode.parameters.url.endsWith('/api/internal/whatsapp/send'));
   assert.equal(sendNode.retryOnFail, true, 'El envío reintenta con la misma clave'); assert.equal(sendNode.maxTries, 3);
@@ -261,6 +266,8 @@ async function run() {
   const dispatchSends = dispatch.nodes.filter(n => /sendText/.test(n.parameters.url || ''));
   assert.equal(dispatchSends.length, 3, 'El despacho envía grupo, operador y motorizado por WAHA');
   for (const n of dispatchSends) assert.ok(JSON.stringify(n.parameters).includes('WAHA_API_KEY'));
+
+  await internal('/api/internal/whatsapp/handoff', { waId, active: true });
 
   // 16. El historial persiste tras reiniciar (archivo o base de datos)
   const restarted = createApp({ dataDir, logger: silent, storage: STORAGE, env, now: () => clock });

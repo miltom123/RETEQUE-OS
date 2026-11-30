@@ -10,16 +10,29 @@
  *  3. n8n pide los envíos a /api/internal/whatsapp/send y la API los manda a WAHA (POST
  *     /api/sendText). La misma idempotencyKey nunca envía dos veces, aunque n8n reintente.
  *  4. Cada cambio de estado del pedido se avisa a n8n (`order.status_changed`).
+ *  5. Si llega una imagen y el cliente tiene un pedido con pago digital, la API la descarga de WAHA, la guarda
+ *     como constancia, la hace leer por la IA (ai.js) y recién entonces el pedido pasa a "nuevo" en el KDS.
+ *     Caja sigue verificando el pago: la IA solo deja los datos leídos y las comparaciones al lado de la imagen.
+ *  6. Todo mensaje del cliente lo contesta la IA a través de converse() (agent.js): dudas de la carta, el pedido,
+ *     pagos y adicionales, con herramientas que leen datos reales y límites que impone el código. n8n solo
+ *     entrega el texto que devuelve la API. Si la IA no está o falla, se responde con textos fijos.
  *
  * Variables: WAHA_URL (http://waha:3000), WAHA_API_KEY, WAHA_SESSION (default),
  * WAHA_HOOK_HMAC_KEY, RTQ_N8N_WHATSAPP_URL y RTQ_N8N_TOKEN.
  */
 const crypto = require('crypto');
 const { normalizePeruMobile, sanitizeString } = require('./sanitize');
+const { createAi } = require('./ai');
+const { createAgent } = require('./agent');
+const { decodeImage } = require('./routes/receipts.routes');
 
 const CODE_RE = /\bRTQ-[0-9A-F]{12}\b/i;
 const WA_ID_RE = /^\d{8,15}$/;
 const MEDIA_KINDS = ['image', 'video', 'audio', 'document', 'sticker'];
+const DIGITAL_RE = /yape|plin|transfer/i;
+const MAGIC = [['image/jpeg', [0xff, 0xd8, 0xff]], ['image/png', [0x89, 0x50, 0x4e, 0x47]], ['image/webp', [0x52, 0x49, 0x46, 0x46]]];
+const sniffMime = buffer => (MAGIC.find(([, magic]) => magic.every((byte, i) => buffer[i] === byte)) || [])[0] || '';
+const plain = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 
 class WhatsAppError extends Error {
   constructor(message, status = 400, code = 'invalid') { super(message); this.status = status; this.code = code; }
@@ -72,6 +85,7 @@ function parseWebhook(payload) {
     lid,
     name: sanitizeString(String(data.notifyName || '')).slice(0, 60),
     kind: m.hasMedia ? (MEDIA_KINDS.includes(mime) ? mime : 'document') : 'text',
+    mediaUrl: m.hasMedia && m.media && typeof m.media.url === 'string' ? m.media.url.slice(0, 500) : '',
     text: sanitizeString(String(m.body || '')).slice(0, 1000),
     at: ts > 0 && Number.isFinite(timestamp.getTime()) ? timestamp.toISOString() : new Date().toISOString(),
   });
@@ -82,7 +96,18 @@ const findOrderCode = text => { const m = CODE_RE.exec(String(text || '')); retu
 // El id de un celular peruano es 51 + 9 dígitos
 const waIdOfPhone = phone => { const local = normalizePeruMobile(phone); return local ? '51' + local : null; };
 
-function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl = globalThis.fetch, now = Date.now, timeoutMs = 8000 }) {
+function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl = globalThis.fetch, now = Date.now, timeoutMs = 8000, ai: injectedAi }) {
+  const ai = injectedAi || createAi({ env, fetchImpl, logger });
+  const hits = new Map();
+  // Límite por clave: la IA cuesta por uso, así que un número no puede gastar el saldo con mensajes en ráfaga
+  function allow(key, max, windowMs) {
+    const t = now();
+    const recent = (hits.get(key) || []).filter(x => t - x < windowMs);
+    if (recent.length >= max) { hits.set(key, recent); return false; }
+    recent.push(t); hits.set(key, recent);
+    if (hits.size > 5000) hits.clear();
+    return true;
+  }
   const wahaUrl = String(env.WAHA_URL || '').replace(/\/$/, '');
   const apiKey = env.WAHA_API_KEY || '';
   const session = /^[A-Za-z0-9_-]{1,40}$/.test(env.WAHA_SESSION || '') ? env.WAHA_SESSION : 'default';
@@ -96,6 +121,7 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
     hmacKey: env.WAHA_HOOK_HMAC_KEY || '',
     canSend: Boolean(wahaUrl && apiKey),
     canNotify: Boolean(n8nUrl),
+    ai: ai.enabled,
   };
 
   const expectedServiceToken = Buffer.from(serviceToken);
@@ -144,6 +170,91 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
     } catch { return ''; }
   }
 
+  // WAHA entrega la URL del archivo con su propia dirección: se pide siempre a WAHA por la red interna, con su clave
+  async function downloadMedia(url) {
+    let route;
+    try { const u = new URL(String(url), 'http://waha.local'); route = u.pathname + u.search; } catch { return null; }
+    if (!route.startsWith('/api/') || route.includes('..') || !config.canSend) return null;
+    try {
+      const res = await waha(route);
+      if (!res.ok) return null;
+      if (Number(res.headers.get('content-length')) > 3 * 1024 * 1024) return null;
+      const buffer = Buffer.from(await res.arrayBuffer());
+      const mime = sniffMime(buffer);
+      return mime ? decodeImage(`data:${mime};base64,${buffer.toString('base64')}`) : null;
+    } catch { return null; }
+  }
+
+  function recipientMatches(reading, storeConfig) {
+    if (!reading || !reading.recipient) return null;
+    const yape = (storeConfig && storeConfig.yape) || {};
+    const seen = plain(reading.recipient);
+    const tokens = plain(yape.holder).split(' ').filter(t => t.length >= 4);
+    const nameOk = tokens.length > 0 && tokens.some(t => seen.includes(t));
+    const mine = String(yape.number || '').replace(/\D/g, '');
+    const theirs = String(reading.recipient).replace(/\D/g, '');
+    const numberOk = theirs.length >= 3 && mine.endsWith(theirs.slice(-3));
+    return nameOk || numberOk;
+  }
+
+  // Las comparaciones las hace el código, no el modelo
+  async function receiptChecks(order, reading) {
+    if (!reading) return null;
+    const storeConfig = (await repos.config.get()) || {};
+    let operationUsed = null;
+    if (reading.operation) {
+      operationUsed = (await repos.orders.getAll()).some(o => o.id !== order.id && o.receipt && o.receipt.reading && o.receipt.reading.operation === reading.operation);
+    }
+    return {
+      isPayment: reading.isPayment,
+      amountMatches: reading.amount === null ? null : Math.abs(reading.amount - Number(order.total)) < 0.005,
+      recipientMatches: recipientMatches(reading, storeConfig),
+      operationUsed,
+    };
+  }
+
+  const needsReview = (reading, checks) => !reading || !checks || checks.isPayment === false || checks.amountMatches !== true ||
+    checks.recipientMatches === false || checks.operationUsed === true;
+
+  /**
+   * Imagen recibida por WhatsApp: se guarda como constancia del pedido del cliente y se lee con la IA.
+   * Para pago digital, es lo que hace pasar el pedido de "por confirmar" a "nuevo". Nunca verifica el pago.
+   */
+  async function processReceipt(message, conversation) {
+    let order = null;
+    const code = findOrderCode(message.text);
+    const id = code || (conversation && conversation.orderId);
+    if (id) order = await repos.orders.getById(id);
+    if (!order) return { state: 'no_order' };
+    if (['cancelled', 'delivered'].includes(order.status)) return { state: 'closed', orderId: order.id };
+    if (!DIGITAL_RE.test(order.payMethod || '')) return { state: 'not_digital', orderId: order.id, payMethod: order.payMethod };
+    if (order.payVerified) return { state: 'already_verified', orderId: order.id };
+    const summary = reading => ({ orderId: order.id, total: order.total, status: order.status, reading: reading ? { amount: reading.amount, app: reading.app } : null });
+    if (order.receipt && order.receipt.messageId === message.messageId) {
+      const old = order.receipt.reading || null;
+      return { state: 'saved', duplicate: true, ...summary(old), checks: order.receipt.checks || null, needsReview: needsReview(old, order.receipt.checks) };
+    }
+    if (!allow(`receipt:${message.waId}`, 6, 10 * 60 * 1000)) return { state: 'rate_limited', orderId: order.id };
+    const image = message.mediaUrl ? await downloadMedia(message.mediaUrl) : null;
+    if (!image) return { state: 'invalid_image', orderId: order.id };
+
+    let reading = null, aiError = null;
+    if (ai.enabled) {
+      try { reading = await ai.readReceipt({ buffer: image.buffer, mime: image.type }); }
+      catch (error) { aiError = error.code || 'ai_error'; logger.warn(`[WHATSAPP] La IA no pudo leer el comprobante de ${order.id}: ${aiError}`); }
+    }
+    const checks = await receiptChecks(order, reading);
+    await repos.receipts.save(order.id, image.type, image.buffer);
+    await repos.orders.patch(order.id, { receipt: {
+      type: image.type, uploadedAt: nowIso(), source: 'whatsapp', messageId: message.messageId,
+      ...(reading ? { reading } : {}), ...(checks ? { checks } : {}), ...(aiError ? { aiError } : {}),
+    } });
+    await repos.whatsapp.saveConversation(message.waId, { orderId: order.id });
+    let status = order.status;
+    if (order.status === 'pending_confirmation') { await repos.orders.updateStatus(order.id, 'new'); status = 'new'; }
+    return { state: 'saved', ...summary(reading), status, checks, needsReview: needsReview(reading, checks), aiError };
+  }
+
   /**
    * Procesa un aviso de WAHA ya verificado.
    * Si n8n está configurado y no responde se lanza un error: WAHA reintenta y el mensaje se
@@ -162,6 +273,10 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
       const isNew = await repos.whatsapp.recordInbound(message);
       if (!isNew) continue; // WAHA reintenta: cada mensaje se procesa una sola vez
       const conversation = await repos.whatsapp.saveConversation(message.waId, { name: message.name || undefined, lastInboundAt: message.at });
+      let receipt = null;
+      if (message.kind === 'image') {
+        receipt = await processReceipt(message, conversation).catch(error => { logger.warn(`[WHATSAPP] No se pudo procesar una imagen: ${error.message}`); return { state: 'error' }; });
+      }
       const delivered = await notify({
         event: 'whatsapp.message_received',
         messageId: message.messageId,
@@ -171,7 +286,8 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
         text: message.text,
         orderCode: findOrderCode(message.text),
         handoff: Boolean(conversation.handoff),
-        activeOrderId: conversation.orderId || null,
+        activeOrderId: (receipt && receipt.orderId) || conversation.orderId || null,
+        ...(receipt ? { receipt } : {}),
       });
       if (!delivered && config.canNotify) {
         await repos.whatsapp.forgetInbound(message.messageId);
@@ -189,14 +305,16 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
     const id = findOrderCode(code);
     let order = await repos.orders.getById(id);
     if (!order) throw new WhatsAppError('No encontramos ese pedido.', 404, 'not_found');
-    const state = order.status === 'pending_confirmation' ? 'confirmed'
-      : ['cancelled'].includes(order.status) ? 'cancelled'
-      : 'already_confirmed';
-    if (state === 'cancelled') throw new WhatsAppError('Ese pedido ya fue anulado o venció.', 409, 'cancelled');
-    if (state === 'confirmed') order = await repos.orders.updateStatus(order.id, 'new');
+    if (order.status === 'cancelled') throw new WhatsAppError('Ese pedido ya fue anulado o venció.', 409, 'cancelled');
+    const digital = DIGITAL_RE.test(order.payMethod || '');
+    let state = 'already_confirmed';
+    if (order.status === 'pending_confirmation') {
+      // Con Yape, Plin o transferencia el pedido espera la captura del pago antes de pasar al KDS
+      if (digital && !order.receipt) state = 'awaiting_payment';
+      else { order = await repos.orders.updateStatus(order.id, 'new'); state = 'confirmed'; }
+    }
     await repos.whatsapp.saveConversation(String(waId), { orderId: order.id });
     const storeConfig = (await repos.config.get()) || {};
-    const digital = /yape|plin|transfer/i.test(order.payMethod || '');
     return {
       ok: true,
       state,
@@ -243,10 +361,10 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
     let res;
     try { res = await waha(`/api/sessions/${encodeURIComponent(session)}`); }
     catch { throw new WhatsAppError('WAHA no respondió.', 502, 'waha_unavailable'); }
-    if (res.status === 404) return { session, status: 'NOT_CREATED', lastEvent: lastSessionStatus };
+    if (res.status === 404) return { session, status: 'NOT_CREATED', lastEvent: lastSessionStatus, ai: { enabled: ai.enabled, chatModel: ai.chatModel, visionModel: ai.visionModel } };
     if (!res.ok) throw new WhatsAppError(`WAHA respondió ${res.status}.`, 502, 'waha_rejected');
     const data = await res.json().catch(() => ({}));
-    return { session, status: String(data.status || 'UNKNOWN').slice(0, 40), lastEvent: lastSessionStatus };
+    return { session, status: String(data.status || 'UNKNOWN').slice(0, 40), lastEvent: lastSessionStatus, ai: { enabled: ai.enabled, chatModel: ai.chatModel, visionModel: ai.visionModel } };
   }
 
   /**
@@ -304,7 +422,19 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
     });
   }
 
-  return { config, isServiceRequest, handleInbound, confirmOrder, context, setHandoff, send, sessionState, statusChanged };
+  const orderPaymentInfo = async () => {
+    const storeConfig = (await repos.config.get()) || {};
+    return storeConfig.yape ? { numero: storeConfig.yape.number, titular: storeConfig.yape.holder } : null;
+  };
+  const agent = createAgent({ ai, repos, logger, now, allow, confirmOrder, setHandoff, orderPaymentInfo });
+
+  /** Un mensaje del cliente: devuelve { reply, handoff } ya redactado por la IA (o texto fijo si no puede). */
+  async function converse(event) {
+    try { return await agent.converse(event); }
+    catch (error) { if (error.status === 400) throw new WhatsAppError('Evento inválido.', 400, 'invalid'); throw error; }
+  }
+
+  return { config, isServiceRequest, handleInbound, confirmOrder, context, setHandoff, send, sessionState, statusChanged, converse };
 }
 
 module.exports = { createWhatsApp, verifySignature, parseWebhook, findOrderCode, waIdOfPhone, WhatsAppError };

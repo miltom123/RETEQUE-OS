@@ -153,6 +153,46 @@ async function createWebOrder(body, deps) {
   };
 }
 
+/**
+ * Adicional de un pedido que todavía no está en cocina (lo pide la IA por WhatsApp, con el sí del cliente).
+ * Es un pedido aparte, ligado al principal por la nota: tiene su propio código y su propia constancia de pago,
+ * y en el panel aparece como "ADICIONAL del pedido RTQ-…". Los precios los calcula el servidor, no la IA.
+ */
+async function createAddonOrder(parent, rawItems, { repos, logger = console }) {
+  const pricing = await loadPricingData(repos);
+  const quote = quoteCart({ mode: parent.mode, items: rawItems }, pricing);
+  const digital = /yape|plin|transfer/i.test(parent.payMethod || '');
+  const id = await newOrderId(repos.orders);
+  let order = await repos.orders.insert({
+    id,
+    customer: parent.customer,
+    phone: parent.phone,
+    channel: 'whatsapp',
+    mode: parent.mode,
+    status: 'pending_confirmation',
+    payMethod: parent.payMethod,
+    payVerified: false,
+    address: parent.address,
+    reference: parent.reference,
+    gps: parent.gps,
+    notes: `ADICIONAL del pedido ${parent.id}`,
+    createdAt: new Date().toISOString(),
+    createdBy: null,
+    customerId: parent.customerId || null,
+    scheduledFor: parent.scheduledFor || null,
+    accessTokenHash: crypto.createHash('sha256').update(crypto.randomBytes(16)).digest('hex'),
+    items: quote.items.map(line => ({ productId: line.productId, name: line.name, qty: line.qty, price: line.unitPrice, sauces: line.summary, spec: lineSpec(line) })),
+    subtotal: quote.subtotal,
+    discount: 0,
+    deliveryFee: 0,
+    total: quote.total,
+  });
+  // En efectivo no hay captura que esperar: entra directo a "Nuevos"; con pago digital espera la captura
+  if (!digital) order = await repos.orders.updateStatus(id, 'new') || order;
+  logger.log(`[PEDIDO ADICIONAL] ${order.id} de ${parent.id} - Total: S/ ${order.total.toFixed(2)}`);
+  return { order, quote, digital };
+}
+
 async function handlePublic({ req, res, pathname }, deps) {
   if (pathname !== '/api/public/quote' && pathname !== '/api/public/orders') return false;
   if (req.method !== 'POST') return sendJson(res, 405, { error: 'Método no permitido.' });
@@ -193,4 +233,4 @@ async function handlePublic({ req, res, pathname }, deps) {
   }
 }
 
-module.exports = { handlePublic, loadPricingData, normalizePhone, readSchedule };
+module.exports = { handlePublic, loadPricingData, createAddonOrder, normalizePhone, readSchedule };

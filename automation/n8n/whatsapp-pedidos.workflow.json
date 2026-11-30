@@ -1,4 +1,5 @@
 {
+  "id": "rtqPedidosWhatsapp",
   "name": "RETEQUE-OS · Pedidos por WhatsApp",
   "nodes": [
     {
@@ -13,8 +14,7 @@
       "parameters": {
         "httpMethod": "POST",
         "path": "rtq-whatsapp",
-        "responseMode": "lastNode",
-        "responseData": "noData",
+        "responseMode": "onReceived",
         "options": {}
       }
     },
@@ -143,81 +143,16 @@
     },
     {
       "id": "rtq-wa-5",
-      "name": "¿Qué escribió?",
-      "type": "n8n-nodes-base.switch",
-      "typeVersion": 3,
+      "name": "Conversar con la IA",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
         880,
         240
       ],
       "parameters": {
-        "rules": {
-          "values": [
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "typeValidation": "loose"
-                },
-                "conditions": [
-                  {
-                    "id": "q1",
-                    "leftValue": "={{ $json.body.orderCode }}",
-                    "rightValue": "",
-                    "operator": {
-                      "type": "string",
-                      "operation": "notEmpty",
-                      "singleValue": true
-                    }
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "Código"
-            },
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "typeValidation": "loose"
-                },
-                "conditions": [
-                  {
-                    "id": "q2",
-                    "leftValue": "={{ ($json.body.text || \"\").toLowerCase() }}",
-                    "rightValue": "(asesor|persona|humano|atenci[oó]n|reclamo)",
-                    "operator": {
-                      "type": "string",
-                      "operation": "regex"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "Persona"
-            }
-          ]
-        },
-        "options": {
-          "fallbackOutput": "extra",
-          "renameFallbackOutput": "Otro"
-        }
-      }
-    },
-    {
-      "id": "rtq-wa-6",
-      "name": "Confirmar pedido",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1100,
-        100
-      ],
-      "parameters": {
         "method": "POST",
-        "url": "={{ $env.RTQ_API_URL }}/api/internal/whatsapp/confirm",
+        "url": "={{ $env.RTQ_API_URL }}/api/internal/whatsapp/converse",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -229,93 +164,31 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ code: $('Evento RETEQUE-OS').item.json.body.orderCode, waId: $('Evento RETEQUE-OS').item.json.body.waId }) }}",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
         "options": {
-          "response": {
-            "response": {
-              "neverError": true
-            }
-          }
+          "timeout": 90000
         }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "rtq-wa-6",
+      "name": "Preparar mensaje",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        240
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// reply vacío = no hay nada que contestar (conversación pausada por temas ajenos al negocio)\nconst r = $input.first().json || {};\nconst ev = $('Evento RETEQUE-OS').first().json.body;\nif (!r.reply) return [];\nreturn [{ json: { waId: ev.waId, orderId: ev.activeOrderId || null, text: r.reply, key: 'conv-' + ev.messageId } }];"
       }
     },
     {
       "id": "rtq-wa-7",
-      "name": "Redactar confirmación",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        1320,
-        100
-      ],
-      "parameters": {
-        "mode": "runOnceForEachItem",
-        "jsCode": "// La API ya confirmó (o explicó por qué no): aquí solo se redacta el mensaje\nconst r = $json;\nconst ev = $('Evento RETEQUE-OS').item.json.body;\nconst soles = n => 'S/ ' + Number(n || 0).toFixed(2);\nlet text;\nif (r.ok && r.order) {\n  const o = r.order;\n  const lines = [\n    (r.state === 'confirmed' ? '¡Listo, ' : 'Tu pedido ya estaba confirmado, ') + (o.firstName || 'gracias') + '! Pedido ' + o.id + ' por ' + soles(o.total) + '.',\n    (o.items || []).map(i => '• ' + i).join('\\n'),\n    o.mode === 'delivery' ? 'Te avisamos por aquí cuando salga a reparto.' : 'Te avisamos por aquí cuando esté listo para recoger en Calle Alto Lima 1488.',\n  ];\n  if (r.payment && r.payment.number) lines.push('Para pagar por ' + o.payMethod + ': ' + r.payment.number + (r.payment.holder ? ' (' + r.payment.holder + ')' : '') + '. Envíanos la captura por aquí.');\n  if (r.phoneMatches === false) lines.push('Vemos que escribes desde otro número; caja lo revisará.');\n  text = lines.filter(Boolean).join('\\n');\n} else if (r.code === 'cancelled') {\n  text = 'Ese pedido ya fue anulado o venció. Puedes hacer uno nuevo en la web o escribirnos aquí.';\n} else {\n  text = 'No encontramos el pedido ' + (ev.orderCode || '') + '. Revisa el código o escríbenos y te ayudamos.';\n}\nreturn { json: { waId: ev.waId, orderId: r.order ? r.order.id : null, text, key: 'confirmacion-' + ev.messageId } };"
-      }
-    },
-    {
-      "id": "rtq-wa-8",
-      "name": "Pasar a una persona",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1100,
-        260
-      ],
-      "parameters": {
-        "method": "POST",
-        "url": "={{ $env.RTQ_API_URL }}/api/internal/whatsapp/handoff",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "x-rtq-token",
-              "value": "={{ $env.RTQ_N8N_TOKEN }}"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ waId: $('Evento RETEQUE-OS').item.json.body.waId, active: true }) }}",
-        "options": {
-          "response": {
-            "response": {
-              "neverError": true
-            }
-          }
-        }
-      }
-    },
-    {
-      "id": "rtq-wa-9",
-      "name": "Redactar aviso de persona",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        1320,
-        260
-      ],
-      "parameters": {
-        "mode": "runOnceForEachItem",
-        "jsCode": "const ev = $('Evento RETEQUE-OS').item.json.body;\nreturn { json: { waId: ev.waId, orderId: ev.activeOrderId || null, text: 'Te comunicamos con una persona del equipo. En un momento te responden por aquí.', key: 'persona-' + ev.messageId } };"
-      }
-    },
-    {
-      "id": "rtq-wa-10",
-      "name": "Redactar ayuda",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        1100,
-        420
-      ],
-      "parameters": {
-        "mode": "runOnceForEachItem",
-        "jsCode": "const ev = $('Evento RETEQUE-OS').item.json.body;\nconst text = ev.activeOrderId\n  ? 'Hola' + (ev.name ? ', ' + ev.name.split(' ')[0] : '') + '. Tu pedido ' + ev.activeOrderId + ' está registrado. Si necesitas algo más, escribe \"asesor\" y te atiende una persona.'\n  : '¡Hola! Para pedir entra a nuestra web y al terminar envíanos el código RTQ-… que te aparece. Si prefieres que te atienda una persona, escribe \"asesor\".';\nreturn { json: { waId: ev.waId, orderId: ev.activeOrderId || null, text, key: 'ayuda-' + ev.messageId } };"
-      }
-    },
-    {
-      "id": "rtq-wa-11",
       "name": "Redactar estado",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -325,16 +198,16 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "// Solo se escribe en los estados que le importan al cliente; en los demás no sale nada\nconst ev = $input.first().json.body;\nconst delivery = ev.mode === 'delivery';\nconst texts = {\n  kitchen: '¡Tu pedido ' + ev.orderId + ' ya está en cocina!',\n  delivery: '🛵 Tu pedido ' + ev.orderId + ' va en camino.',\n  delivered: delivery ? 'Tu pedido ' + ev.orderId + ' fue entregado. ¡Gracias por elegir Retequeños!' : '¡Tu pedido ' + ev.orderId + ' está listo para recoger en Calle Alto Lima 1488!',\n  cancelled: 'Tu pedido ' + ev.orderId + ' fue anulado. Si es un error, escríbenos por aquí.',\n};\nconst text = texts[ev.status];\nif (!text) return [];\n// Si una persona atiende la conversación el aviso automático igual sale: es información del pedido\nreturn [{ json: { waId: ev.waId, orderId: ev.orderId, text, key: 'estado-' + ev.orderId + '-' + ev.status } }];"
+        "jsCode": "// Solo se escribe en los estados que le importan al cliente; en los demás no sale nada\nconst ev = $input.first().json.body;\nconst delivery = ev.mode === 'delivery';\nconst texts = {\n  kitchen: '¡Tu pedido ' + ev.orderId + ' ya está en cocina!',\n  delivery: '🛵 Tu pedido ' + ev.orderId + ' va en camino.',\n  delivered: delivery ? 'Tu pedido ' + ev.orderId + ' fue entregado. ¡Gracias por elegir Retequeños!' : '¡Tu pedido ' + ev.orderId + ' está listo para recoger en Calle Alto Lima 1488!',\n  cancelled: 'Tu pedido ' + ev.orderId + ' fue anulado. Si es un error, escríbenos por aquí.',\n};\nconst text = texts[ev.status];\nif (!text) return [];\nreturn [{ json: { waId: ev.waId, orderId: ev.orderId, text, key: 'estado-' + ev.orderId + '-' + ev.status } }];"
       }
     },
     {
-      "id": "rtq-wa-12",
+      "id": "rtq-wa-8",
       "name": "Enviar por WhatsApp",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1560,
+        1320,
         300
       ],
       "parameters": {
@@ -406,83 +279,25 @@
         [],
         [
           {
-            "node": "¿Qué escribió?",
+            "node": "Conversar con la IA",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "¿Qué escribió?": {
+    "Conversar con la IA": {
       "main": [
         [
           {
-            "node": "Confirmar pedido",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Pasar a una persona",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Redactar ayuda",
+            "node": "Preparar mensaje",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Confirmar pedido": {
-      "main": [
-        [
-          {
-            "node": "Redactar confirmación",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Pasar a una persona": {
-      "main": [
-        [
-          {
-            "node": "Redactar aviso de persona",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Redactar confirmación": {
-      "main": [
-        [
-          {
-            "node": "Enviar por WhatsApp",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Redactar aviso de persona": {
-      "main": [
-        [
-          {
-            "node": "Enviar por WhatsApp",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Redactar ayuda": {
+    "Preparar mensaje": {
       "main": [
         [
           {

@@ -2,7 +2,7 @@
 
 WAHA (WhatsApp HTTP API, edición Core) es la **única** integración de WhatsApp del sistema. Funciona vinculando un número como "dispositivo vinculado" (se escanea un QR una vez), sin cuenta de Meta Business ni plantillas ni ventana de 24 horas.
 
-La API decide y n8n solo redacta: precios, estados y confirmaciones viven en la API. n8n nunca guarda datos del negocio.
+La API decide y conversa (con IA, ver la sección 5): precios, estados, confirmaciones y respuestas viven en la API. **n8n solo entrega** los mensajes y nunca guarda datos del negocio.
 
 ```mermaid
 sequenceDiagram
@@ -15,8 +15,8 @@ sequenceDiagram
     W->>A: POST /webhooks/waha (firma HMAC-SHA512, red interna)
     A->>A: Verifica la firma y guarda el mensaje una sola vez
     A->>N: whatsapp.message_received
-    N->>A: POST /api/internal/whatsapp/confirm (el pedido pasa a "nuevo")
-    N->>A: POST /api/internal/whatsapp/send (idempotencyKey)
+    N->>A: POST /api/internal/whatsapp/converse (confirma por el código y la IA redacta la respuesta)
+    N->>A: POST /api/internal/whatsapp/send (el texto redactado, con idempotencyKey)
     A->>W: POST /api/sendText
     W->>C: "¡Listo, Ana! Pedido RTQ-… por S/ …"
     Note over A,N: Cada cambio de estado en el KDS avisa a n8n (order.status_changed) y n8n pide el aviso al cliente
@@ -71,8 +71,43 @@ La API también responde `GET /api/internal/whatsapp/status` (con `x-rtq-token`)
 - Si WAHA no responde o la sesión no está vinculada, el envío da error 502 y n8n lo reintenta; nada queda registrado como enviado.
 - Si el remitente llega como `@lid`, la API busca su celular en WAHA (`GET /api/{session}/lids/{lid}`); si no se conoce, el mensaje se ignora con un aviso en el registro.
 
-## 5. Límites conocidos
+## 5. IA de DeepSeek: dudas y comprobantes de pago
+
+La IA **conversa con el cliente**: contesta las dudas de la carta, el estado del pedido y los pagos, agrega adicionales y lee las capturas de pago. Vive en la API (`tools/backend/agent.js`); **n8n solo entrega** el texto que la API devuelve. Es opcional: sin `DEEPSEEK_API_KEY` el cliente recibe textos fijos y todo sigue funcionando. La IA propone y el código decide y limita.
+
+**Pedido con Yape, Plin o transferencia**
+1. El cliente envía el código `RTQ-…`: el pedido queda **«por confirmar»** y el bot le dice a dónde pagar y que envíe la captura. Todavía no aparece en «Nuevos».
+2. El cliente envía la captura por WhatsApp: la API la descarga de WAHA, la guarda como constancia y la **lee con la IA** (monto, destinatario, número de operación, fecha). El pedido pasa a **«Nuevos»** del KDS y el panel avisa («Constancia de pago recibida»).
+3. En el detalle del pedido, caja ve la imagen y al lado «🤖 Monto leído S/ 16.00 ✔ · Destinatario ✔ · Operación …». Las comparaciones las hace el código: monto igual al total, destinatario del negocio y número de operación no usado en otro pedido.
+4. **Caja pulsa «Verificar»**: sin eso el pedido no pasa a cocina. La IA nunca verifica un pago, y una captura editada puede engañarla: la defensa real es el número de operación único y la revisión de caja.
+- Si la IA falla o no tiene saldo, la captura igual se guarda y pasa a caja sin lectura.
+- Pedido en efectivo: no necesita captura y entra a «Nuevos» al enviar el código.
+
+**Conversación (dudas, carta y adicionales)**: cada mensaje llega a `POST /api/internal/whatsapp/converse`. Antes de la IA, el código hace lo que no necesita IA: confirma el pedido por su código y da por recibida la captura. Después la IA responde con **herramientas que leen datos reales** (`buscar_carta`, `info_negocio`, `ver_mi_pedido`, `cotizar`, `proponer_adicional`, `confirmar_adicional`, `pasar_a_persona`, `fuera_de_tema`).
+
+**Límites que impone el código (no la IA)**
+- **Solo habla de Retequeños** (carta, pedidos, pagos, horario, delivery). Fuera de tema responde una frase y vuelve al tema; a la **tercera seguida** se pausa 30 minutos (no responde ni gasta IA). Un mensaje del negocio en medio reinicia la cuenta.
+- **No inventa precios**: cada monto «S/ …» de su respuesta debe venir de una herramienta. Si no, la corrige una vez y, si insiste, pasa la conversación a una persona.
+- **Adicionales**: solo en pedidos que aún no están en cocina. La IA propone (detalle y total), pregunta «¿Confirmas?» y **solo crea el adicional si el cliente respondió que sí en ese mensaje** (lo comprueba el código). Crea un **pedido aparte** con su propio código y pago, que en el panel aparece como «ADICIONAL del pedido RTQ-…», con precios calculados por el servidor (máximo 3 por número cada 2 horas).
+- **No verifica pagos, no cambia ni cancela pedidos, no promete tiempos ni descuentos.**
+- El texto del cliente llega como dato (`mensaje_del_cliente`), nunca como instrucciones; mensajes de 500 caracteres como máximo, respuestas sin enlaces y de unas pocas frases; tope de 40 turnos por hora y número.
+- «asesor», «humano», «reclamo» o «quiero hablar con una persona» pasan a una persona sin usar la IA; mientras una persona atiende, el bot calla. Audios, stickers y videos reciben un aviso fijo.
+- La memoria de la conversación (8 mensajes, 3 horas) está en el proceso: si el servidor se reinicia se pierde, sin consecuencias graves.
+
+**Configurar**
+1. Crear una clave en https://platform.deepseek.com/api_keys y recargar saldo en https://platform.deepseek.com/top_up (se cobra por uso; la clave solo se muestra al crearla). La clave la escribes tú; no la pegues en chats ni en el repositorio.
+2. En el servidor: `bash /opt/reteque-os/deploy/aws/configurar.sh DEEPSEEK_API_KEY` (pide el valor sin mostrarlo).
+3. Probarla: `bash /opt/reteque-os/deploy/aws/ia-probar.sh`. Debe decir «la IA está lista». Muestra el saldo de la cuenta y comprueba la clave, el modelo, las herramientas, una conversación larga y la lectura de imágenes; si el modelo falla, cambia `DEEPSEEK_CHAT_MODEL` o `DEEPSEEK_VISION_MODEL` con `configurar.sh`.
+4. Reimportar el flujo de n8n (`automation/n8n/whatsapp-pedidos.workflow.json`): ahora tiene 8 nodos y un id fijo, así que volver a importarlo lo actualiza. El modelo de dudas **debe soportar llamadas a herramientas**: `ia-probar.sh` lo comprueba y, si no, cambia `DEEPSEEK_CHAT_MODEL` (por ejemplo `deepseek-v4-pro`, que no lee imágenes).
+
+**Modelo y consumo mínimo**: un solo modelo, `deepseek-flash`, atiende las dudas (con herramientas) y lee las capturas (admite imágenes JPEG, PNG, GIF y WebP; una imagen cuenta como máximo 1024 tokens). La API es la oficial (`https://api.deepseek.com`, compatible con OpenAI). Para gastar lo mínimo el cliente apaga el modo "thinking" (si no, el modelo gasta tokens de salida razonando), limita la respuesta a 350 tokens y el agente recuerda solo los últimos 8 mensajes y trae como máximo 6 productos por búsqueda. Precios vigentes: https://api-docs.deepseek.com/quick_start/pricing (por millón de tokens: entrada US$ 0.30 y salida US$ 1.20 en hora pico; la mitad fuera del pico, y la entrada repetida desde la caché cuesta casi nada). El pico es de lunes a viernes de 01:00 a 04:00 y de 06:00 a 10:00 UTC, es decir, de 20:00 a 23:00 y de 01:00 a 05:00 hora de Perú. Estima el gasto sin gastar nada con `node tools/ai-estimar.js 2` (simula una venta completa y calcula cuántas caben en el saldo) y míralo real en https://platform.deepseek.com/usage.
+
+**Privacidad**: las dudas y las capturas se envían a DeepSeek; revisa su política de privacidad y términos para saber dónde se procesan los datos y si los conserva o los usa para entrenar, porque no se confirmó. Una captura contiene nombre y celular de un cliente: avísalo en la política de privacidad (Ley N.º 29733).
+
+## 6. Límites conocidos
 
 - WAHA no es la API oficial de WhatsApp: usa el protocolo de WhatsApp Web. Hay riesgo de bloqueo del número si se envían mensajes masivos o no solicitados. Este sistema solo responde a clientes que escribieron primero y avisa de sus propios pedidos.
 - No se probó contra WAHA ni n8n reales: las pruebas usan servidores simulados con la forma documentada de los eventos. La prueba con un número real queda pendiente de vincular el QR.
+- No hay lectura automática infalible: la IA puede equivocarse con capturas borrosas o cortadas, y la prueba con capturas reales de Yape sigue pendiente. La API prueba la imagen con y sin el prefijo `data:` y recuerda el formato que el modelo acepta.
+- Un adicional es un pedido aparte (no edita el pedido original): caja ve los dos tickets y cada uno tiene su pago.
 - La forma exacta de la respuesta de `/api/sendText` y del campo del celular en los `@lid` depende del motor (NOWEB); la API tolera la ausencia de ambos.
