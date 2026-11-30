@@ -24,6 +24,7 @@ const crypto = require('crypto');
 const { normalizePeruMobile, sanitizeString } = require('./sanitize');
 const { createAi } = require('./ai');
 const { createAgent } = require('./agent');
+const { peruDay } = require('./dates');
 const { decodeImage } = require('./routes/receipts.routes');
 
 const CODE_RE = /\bRTQ-[0-9A-F]{12}\b/i;
@@ -31,6 +32,9 @@ const WA_ID_RE = /^\d{8,15}$/;
 const MEDIA_KINDS = ['image', 'video', 'audio', 'document', 'sticker'];
 const DIGITAL_RE = /yape|plin|transfer/i;
 const HANDOFF_MS = 30 * 60 * 1000;
+// Pedidos que aceptan una captura: pago digital, o "Por coordinar" (la tienda de escritorio no pregunta la forma de
+// pago y el cliente decide pagar por Yape o Plin al confirmar por WhatsApp)
+const acceptsReceipt = order => /yape|plin|transfer|por coordinar/i.test(order.payMethod || '');
 const MAGIC = [['image/jpeg', [0xff, 0xd8, 0xff]], ['image/png', [0x89, 0x50, 0x4e, 0x47]], ['image/webp', [0x52, 0x49, 0x46, 0x46]]];
 const sniffMime = buffer => (MAGIC.find(([, magic]) => magic.every((byte, i) => buffer[i] === byte)) || [])[0] || '';
 const plain = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -217,6 +221,8 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
     return {
       isPayment: reading.isPayment,
       amountMatches: reading.amount === null ? null : Math.abs(reading.amount - Number(order.total)) < 0.005,
+      // El pago es del día del pedido o posterior (hora de Lima): un comprobante anterior es de otra compra
+      dateMatches: !reading.day ? null : reading.day >= (peruDay(order.createdAt) || reading.day) && reading.day <= peruDay(now()),
       recipientMatches: recipientMatches(reading, storeConfig),
       operationUsed,
     };
@@ -231,7 +237,7 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
    */
   // Pedidos que podrían ser de esta captura: del mismo celular, con pago digital, sin verificar y sin cerrar
   async function candidateOrders(waId) {
-    return (await repos.orders.getAll()).filter(o => waIdOfPhone(o.phone) === String(waId) && DIGITAL_RE.test(o.payMethod || '') &&
+    return (await repos.orders.getAll()).filter(o => waIdOfPhone(o.phone) === String(waId) && acceptsReceipt(o) &&
       !o.payVerified && !['cancelled', 'delivered'].includes(o.status));
   }
 
@@ -259,7 +265,7 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
       else return holdForReview(message, candidates.length > 1 ? 'varios_pedidos' : 'sin_pedido', candidates);
     }
     if (['cancelled', 'delivered'].includes(order.status)) return { state: 'closed', orderId: order.id };
-    if (!DIGITAL_RE.test(order.payMethod || '')) return { state: 'not_digital', orderId: order.id, payMethod: order.payMethod };
+    if (!acceptsReceipt(order)) return { state: 'not_digital', orderId: order.id, payMethod: order.payMethod };
     if (order.payVerified) return { state: 'already_verified', orderId: order.id };
     const summary = reading => ({ orderId: order.id, total: order.total, status: order.status, reading: reading ? { amount: reading.amount, app: reading.app } : null });
     if (order.receipt && order.receipt.messageId === message.messageId) {
@@ -276,6 +282,13 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
       catch (error) { aiError = error.code || 'ai_error'; logger.warn(`[WHATSAPP] La IA no pudo leer el comprobante de ${order.id}: ${aiError}`); }
     }
     const checks = await receiptChecks(order, reading);
+    // Lo que la IA sí leyó tiene que ser un comprobante de ESTE pedido: si no, no se guarda ni llega a caja, y el
+    // cliente recibe el motivo. Si la IA no pudo leer (caída o apagada) se guarda igual para revisión manual.
+    if (reading) {
+      const reason = !reading.isPayment ? 'no_es_comprobante' : !reading.readable || reading.amount === null || !reading.day ? 'ilegible'
+        : checks.amountMatches !== true ? 'monto' : checks.dateMatches !== true ? 'fecha' : checks.operationUsed === true ? 'repetido' : null;
+      if (reason) return { state: 'rejected', reason, orderId: order.id, total: order.total, orderDay: peruDay(order.createdAt), reading: { amount: reading.amount, day: reading.day } };
+    }
     await repos.receipts.save(order.id, image.type, image.buffer);
     await repos.orders.patch(order.id, { receipt: {
       type: image.type, uploadedAt: nowIso(), source: 'whatsapp', messageId: message.messageId,

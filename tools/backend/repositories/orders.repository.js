@@ -207,6 +207,7 @@ function normalizeReceipt(receipt) {
       amount: Number.isFinite(reading.amount) && reading.amount >= 0 && reading.amount < 100000 ? Math.round(reading.amount * 100) / 100 : null,
       currency: text(reading.currency, 4),
       date: text(reading.date, 40),
+      day: /^\d{4}-\d{2}-\d{2}$/.test(String(reading.day || '')) ? String(reading.day) : null,
       recipient: text(reading.recipient, 60),
       operation: text(reading.operation, 30),
     };
@@ -214,7 +215,7 @@ function normalizeReceipt(receipt) {
   const checks = receipt.checks;
   if (checks && typeof checks === 'object') {
     const tri = value => (value === true ? true : value === false ? false : null);
-    out.checks = { isPayment: tri(checks.isPayment), amountMatches: tri(checks.amountMatches), recipientMatches: tri(checks.recipientMatches), operationUsed: tri(checks.operationUsed) };
+    out.checks = { isPayment: tri(checks.isPayment), amountMatches: tri(checks.amountMatches), dateMatches: tri(checks.dateMatches), recipientMatches: tri(checks.recipientMatches), operationUsed: tri(checks.operationUsed) };
   }
   if (typeof receipt.aiError === 'string' && receipt.aiError) out.aiError = receipt.aiError.slice(0, 30);
   return out;

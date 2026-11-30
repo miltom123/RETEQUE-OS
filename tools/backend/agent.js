@@ -120,6 +120,17 @@ function receiptText(r) {
       if (r.checks && r.checks.amountMatches === false && r.reading && r.reading.amount != null) text += ` Ojo: en la captura vemos ${soles(r.reading.amount)} y tu pedido es de ${soles(r.total)}; caja lo revisará.`;
       return text;
     }
+    case 'rejected': {
+      const d = day => (day ? day.split('-').reverse().join('/') : 'otra fecha');
+      const retry = `Envíame el comprobante de este pedido o, si crees que hay un error, escribe *asesor*.`;
+      switch (r.reason) {
+        case 'no_es_comprobante': return `Esa imagen no parece un comprobante de pago. Envíame la captura del Yape, Plin o transferencia de tu pedido ${r.orderId} por ${soles(r.total)}.`;
+        case 'monto': return `Ese comprobante es por ${soles(r.reading && r.reading.amount)} y tu pedido ${r.orderId} es de ${soles(r.total)}, así que no lo puedo registrar. ${retry}`;
+        case 'fecha': return `Ese comprobante es del ${d(r.reading && r.reading.day)} y tu pedido ${r.orderId} es del ${d(r.orderDay)}, así que no lo puedo registrar. ${retry}`;
+        case 'repetido': return `Ese comprobante ya está registrado en otro pedido, así que no lo puedo usar para el ${r.orderId}. ${retry}`;
+        default: return `No pude leer el monto y la fecha en esa imagen. Envíame la captura completa del pago de tu pedido ${r.orderId} (${soles(r.total)}), donde se vean los dos.`;
+      }
+    }
     case 'no_order': return 'No encontramos un pedido tuyo pendiente de pago. Haz tu pedido en la web y envíanos el código RTQ-… junto con la captura.';
     case 'review': return r.reason === 'varios_pedidos'
       ? 'Recibimos tu captura. Como tienes más de un pedido pendiente, caja la revisará y la asignará al que corresponde. Si nos escribes el código RTQ-… del pedido, lo hacemos más rápido.'
@@ -423,6 +434,9 @@ function createAgent({ ai, repos, logger = console, now = Date.now, allow, confi
       }
     }
     if (event.receipt) { facts.push(receiptFact(event.receipt)); fallback.push(receiptText(event.receipt)); }
+    // Una captura que no se pudo registrar se explica con el texto fijo: redactado por la IA, el motivo salía cambiado
+    // ("no me llegó como imagen válida" cuando el problema era otro)
+    if (event.receipt && event.receipt.state !== 'saved') return done({ ok: true, reply: fallback.join('\n'), handoff: false, source: 'fixed' });
     const staticReply = () => fallback.length ? fallback.join('\n') : (conv && conv.orderId ? `Hola${event.name ? ', ' + String(event.name).split(' ')[0] : ''}. Tu pedido ${conv.orderId} está registrado. Si necesitas algo más, escribe "asesor" y te atiende una persona.` : HELP_TEXT);
 
     if (!ai.enabled) return done({ ok: true, reply: staticReply(), handoff: false, source: 'fallback', fallback: 'ai_disabled' });

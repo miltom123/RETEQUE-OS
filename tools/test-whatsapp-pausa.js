@@ -8,6 +8,7 @@ const http = require('http');
 const crypto = require('crypto');
 const assert = require('node:assert/strict');
 const { createApp } = require('./backend/app');
+const { peruDay } = require('./backend/dates');
 const { HANDOFF_TEXT, NO_DATA_TEXT, ALLERGEN_TEXT, SAFE_AMOUNT_TEXT, PAY_PENDING_TEXT, asksForPerson } = require('./backend/agent');
 
 const STORAGE = process.env.RTQ_STORAGE === 'postgres' ? 'postgres' : 'json';
@@ -18,6 +19,8 @@ const TOKEN = 'token-servicio-pausa-0123456789abc';
 const STORE = 'https://tienda.retequenos.example';
 const MIN = 60 * 1000;
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), crypto.randomBytes(64)]);
+// Operación única por corrida: en PostgreSQL las suites comparten base y una repetida se rechaza
+const OPERATION = crypto.randomBytes(4).toString('hex');
 const cleanup = [];
 
 async function fakeServer(handler) {
@@ -52,7 +55,7 @@ async function run() {
   let aiDown = false;
   const ai = await fakeServer(entry => {
     if (aiDown) return [401, { error: { message: 'Authentication Fails (invalid api key)' } }];
-    if (isVision(entry.body)) return [200, completion(JSON.stringify({ es_comprobante: true, app: 'yape', monto: 16, moneda: 'PEN', fecha_hora: 'hoy', destinatario: 'Retequeños', codigo_operacion: '445566', legible: true }))];
+    if (isVision(entry.body)) return [200, completion(JSON.stringify({ es_comprobante: true, app: 'yape', monto: 16, moneda: 'PEN', fecha_hora: 'hoy', fecha: peruDay(clock), destinatario: 'Retequeños', codigo_operacion: OPERATION, legible: true }))];
     const next = script.shift();
     return [200, !next ? completion('Claro, con gusto te ayudo.') : typeof next === 'function' ? next(entry.body) : next];
   });

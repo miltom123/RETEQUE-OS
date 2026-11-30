@@ -8,6 +8,7 @@ const http = require('http');
 const crypto = require('crypto');
 const assert = require('node:assert/strict');
 const { createApp } = require('./backend/app');
+const { peruDay } = require('./backend/dates');
 const { HELP_TEXT, PAY_PENDING_TEXT, PAY_MISSING_TEXT } = require('./backend/agent');
 
 const STORAGE = process.env.RTQ_STORAGE === 'postgres' ? 'postgres' : 'json';
@@ -16,6 +17,8 @@ const silent = { log() {}, warn() {} };
 const HMAC = 'clave-hmac-respaldo-0123456789abcdef';
 const TOKEN = 'token-servicio-respaldo-0123456789';
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), crypto.randomBytes(64)]);
+// Operación única por corrida: en PostgreSQL las suites comparten base y una repetida se rechaza
+const OPERATION = crypto.randomBytes(4).toString('hex');
 const cleanup = [];
 
 async function fakeServer(handler) {
@@ -52,7 +55,7 @@ async function run() {
     if (mode === 'down401') return [401, { error: { message: 'Authentication Fails (invalid api key)' } }];
     if (mode === 'down429') return [429, { error: { message: 'Rate limit reached' } }];
     if (mode === 'hang') return null;
-    if (isVision(entry.body)) return [200, completion(JSON.stringify({ es_comprobante: true, app: 'yape', monto: 16, moneda: 'PEN', fecha_hora: 'hoy', destinatario: 'Retequeños', codigo_operacion: '445566', legible: true }))];
+    if (isVision(entry.body)) return [200, completion(JSON.stringify({ es_comprobante: true, app: 'yape', monto: 16, moneda: 'PEN', fecha_hora: 'hoy', fecha: peruDay(), destinatario: 'Retequeños', codigo_operacion: OPERATION, legible: true }))];
     const tool = lastRole(entry.body) === 'tool';
     if (mode === 'estado') return tool ? [200, completion('Tu pedido va bien.')] : [200, toolCall('ver_mi_pedido')];
     if (mode === 'menu') {

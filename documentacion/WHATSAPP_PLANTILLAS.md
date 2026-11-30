@@ -23,7 +23,8 @@ El código está en `tools/backend/agent.js` (plantillas de conversación), `too
 | Confirmación | Mensaje con un código RTQ-… válido | Código, total, forma de pago, nombre de pila, productos y (si es Yape/Plin) número y titular de Yape | "¡Listo, Ana! Pedido RTQ-… por S/ …" o, si falta el pago digital, a dónde pagar y que envíe la captura | No |
 | Código no válido | Código que no existe, anulado o vencido | Código | Pide revisar el código o hacer un pedido nuevo | Si la IA lo decide (no puede resolverlo) |
 | Estados del pedido | Caja mueve el pedido a cocina, reparto, entregado o anulado | Código, estado y modalidad | "Tu pedido RTQ-… ya está en cocina", "…va en camino", "…fue entregado / está listo para recoger", "…fue anulado" | No |
-| Comprobante recibido | Imagen de un pedido con Yape, Plin o transferencia | Código, total y, si la IA la leyó, el monto leído | "Recibimos tu captura… caja la revisa"; avisa si el monto leído no coincide | No |
+| Comprobante recibido | Imagen de un pedido con Yape, Plin, transferencia o "Por coordinar", que la IA reconoce como comprobante y cuyo monto y fecha coinciden con el pedido | Código, total, monto y fecha leídos | "Recibimos tu captura… caja la revisa". Caja sigue verificando el pago | No |
+| Comprobante rechazado | La IA leyó la imagen y no es un comprobante, no se leen el monto y la fecha, el monto no es el del pedido, la fecha es anterior al pedido o la operación ya está en otro pedido | Código, total, monto y fecha leídos | Texto fijo con el motivo concreto ("Ese comprobante es por S/ 68.00 y tu pedido RTQ-… es de S/ 32.90…"). No se guarda ni llega a caja; el pedido sigue esperando | Ofrece la opción (no pausa) |
 | Comprobante sin pedido | Imagen sin código y sin pedido identificable | Ninguno | Pide hacer el pedido en la web y enviar el código con la captura | No |
 | Comprobante en pedido cerrado, en efectivo o ya verificado | Imagen para un pedido que no la necesita | Código y forma de pago | Explica por qué no hace falta | No |
 | Pago pendiente | La respuesta de la IA afirma que un pago está aprobado o verificado y caja aún no lo verificó | Estado de verificación del pedido | "Tu captura queda pendiente de revisión: caja verifica el pago…" | No |
@@ -46,6 +47,14 @@ El código está en `tools/backend/agent.js` (plantillas de conversación), `too
 - **Límite conocido.** Durante la pausa tampoco se confirma un código RTQ-… por WhatsApp (la captura sí se guarda para caja); lo atiende la persona o se procesa al vencer.
 
 Pruebas: `node tools/test-whatsapp-pausa.js` (reloj simulado).
+
+## Qué comprobantes se registran
+
+- La IA lee la captura y devuelve si es un comprobante, el monto y la fecha del pago (en formato AAAA-MM-DD). El servidor, no el modelo, compara: el monto debe ser el total del pedido y la fecha debe ser el día del pedido o posterior (hora de Lima).
+- Si algo no coincide, la captura **no se guarda** y el cliente recibe el motivo con un texto fijo. Así caja solo revisa comprobantes que corresponden al pedido.
+- Los pedidos "Por coordinar" (los de la tienda de escritorio, que no pregunta la forma de pago) también aceptan captura; los de efectivo no.
+- Si DeepSeek está caído o apagado no hay lectura: la captura se guarda igual y queda para revisión manual de caja.
+- El destinatario leído se sigue mostrando a caja como dato, pero no rechaza la captura: los nombres suelen venir recortados.
 
 Las decisiones (confirmar el pedido, guardar la captura, pasar a "Nuevos") las hace el código antes de redactar: aunque DeepSeek falle, el pedido sigue su flujo. Ninguna plantilla ni la IA verifica pagos: solo caja.
 
