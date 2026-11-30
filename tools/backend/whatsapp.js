@@ -374,7 +374,8 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
   async function send({ waId, text, orderId, idempotencyKey }) {
     if (!WA_ID_RE.test(String(waId || ''))) throw new WhatsAppError('Número de WhatsApp inválido.');
     const key = String(idempotencyKey || '');
-    if (!/^[A-Za-z0-9._:-]{8,120}$/.test(key)) throw new WhatsAppError('Falta idempotencyKey (8 a 120 caracteres).');
+    // Acepta "@" porque las respuestas se identifican con el id del mensaje de WAHA (false_519...@c.us_3EB0...)
+    if (!/^[A-Za-z0-9._:@-]{8,120}$/.test(key)) throw new WhatsAppError('Falta idempotencyKey (8 a 120 caracteres).');
     const previous = await repos.whatsapp.findOutbound(key);
     if (previous) return { ok: true, duplicate: true, messageId: previous.id, kind: previous.kind };
     const body = text == null ? '' : sanitizeString(String(text)).slice(0, 4096);

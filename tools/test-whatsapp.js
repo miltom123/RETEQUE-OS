@@ -164,6 +164,9 @@ async function run() {
   assert.equal(again.body.duplicate, true); assert.equal(toWaha().length, 1, 'Un reintento de n8n no envía dos veces');
   assert.equal((await internal('/api/internal/whatsapp/send', { waId, text: 'sin clave' })).status, 400);
   assert.equal((await internal('/api/internal/whatsapp/send', { waId, idempotencyKey: `vacio-${code}` })).status, 400, 'Sin texto no se envía');
+  // La respuesta a un mensaje usa el id de WAHA, que trae "@": la API debe aceptarla
+  const wahaKey = await internal('/api/internal/whatsapp/send', { waId, text: 'Hola, ¿en qué te ayudo?', idempotencyKey: `conv-false_${waId}@c.us_3EB0A1B2C3D4` });
+  assert.equal(wahaKey.status, 200, JSON.stringify(wahaKey.body));
   const concurrent = await Promise.all([1, 2].map(() => internal('/api/internal/whatsapp/send', { waId, text: 'doble clic', idempotencyKey: `concurrente-${code}` })));
   assert.equal(toWaha().filter(e => e.body.text === 'doble clic').length, 1, 'Dos envíos simultáneos con la misma clave salen una sola vez');
   assert.ok(concurrent.some(r => r.status === 200), 'Uno de los dos se envió');

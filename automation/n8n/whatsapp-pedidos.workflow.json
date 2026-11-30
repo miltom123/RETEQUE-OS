@@ -185,7 +185,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "// reply vacío = no hay nada que contestar (conversación pausada por temas ajenos al negocio)\nconst r = $input.first().json || {};\nconst ev = $('Evento RETEQUE-OS').first().json.body;\nif (!r.reply) return [];\nreturn [{ json: { waId: ev.waId, orderId: ev.activeOrderId || null, text: r.reply, key: 'conv-' + ev.messageId } }];"
+        "jsCode": "// reply vacío = no hay nada que contestar (conversación pausada por temas ajenos al negocio)\nconst r = $input.first().json || {};\nconst ev = $('Evento RETEQUE-OS').first().json.body;\nif (!r.reply) return [];\n// La clave de envío sale del id del mensaje de WAHA; se limpia y se acorta para que la API siempre la acepte\nconst key = 'conv-' + String(ev.messageId || '').replace(/[^A-Za-z0-9._:@-]/g, '_').slice(0, 110);\nreturn [{ json: { waId: ev.waId, orderId: ev.activeOrderId || null, text: r.reply, key } }];"
       }
     },
     {

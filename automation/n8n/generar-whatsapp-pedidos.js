@@ -40,7 +40,9 @@ node('Preparar mensaje', 'code', 2, { mode: 'runOnceForAllItems', jsCode: `// re
 const r = $input.first().json || {};
 const ev = $('Evento RETEQUE-OS').first().json.body;
 if (!r.reply) return [];
-return [{ json: { waId: ev.waId, orderId: ev.activeOrderId || null, text: r.reply, key: 'conv-' + ev.messageId } }];` }, [1100, 240]);
+// La clave de envío sale del id del mensaje de WAHA; se limpia y se acorta para que la API siempre la acepte
+const key = 'conv-' + String(ev.messageId || '').replace(/[^A-Za-z0-9._:@-]/g, '_').slice(0, 110);
+return [{ json: { waId: ev.waId, orderId: ev.activeOrderId || null, text: r.reply, key } }];` }, [1100, 240]);
 
 // --- Cambio de estado del pedido ---
 node('Redactar estado', 'code', 2, { mode: 'runOnceForAllItems', jsCode: `// Solo se escribe en los estados que le importan al cliente; en los demás no sale nada
