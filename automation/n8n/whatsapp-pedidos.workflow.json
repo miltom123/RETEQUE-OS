@@ -13,7 +13,8 @@
       "parameters": {
         "httpMethod": "POST",
         "path": "rtq-whatsapp",
-        "responseMode": "onReceived",
+        "responseMode": "lastNode",
+        "responseData": "noData",
         "options": {}
       }
     },
@@ -324,7 +325,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "// Solo se escribe en los estados que le importan al cliente; en los demás no sale nada\nconst ev = $input.first().json.body;\nconst delivery = ev.mode === 'delivery';\nconst texts = {\n  kitchen: ['ya está en cocina', '¡Tu pedido ' + ev.orderId + ' ya está en cocina!'],\n  delivery: ['va en camino', '🛵 Tu pedido ' + ev.orderId + ' va en camino.'],\n  delivered: [delivery ? 'fue entregado' : 'está listo', delivery ? 'Tu pedido ' + ev.orderId + ' fue entregado. ¡Gracias por elegir Retequeños!' : '¡Tu pedido ' + ev.orderId + ' está listo para recoger en Calle Alto Lima 1488!'],\n  cancelled: ['fue anulado', 'Tu pedido ' + ev.orderId + ' fue anulado. Si es un error, escríbenos por aquí.'],\n};\nconst t = texts[ev.status];\nif (!t) return [];\nreturn [{ json: { waId: ev.waId, orderId: ev.orderId, text: t[1], statusText: t[0], key: 'estado-' + ev.orderId + '-' + ev.status } }];"
+        "jsCode": "// Solo se escribe en los estados que le importan al cliente; en los demás no sale nada\nconst ev = $input.first().json.body;\nconst delivery = ev.mode === 'delivery';\nconst texts = {\n  kitchen: '¡Tu pedido ' + ev.orderId + ' ya está en cocina!',\n  delivery: '🛵 Tu pedido ' + ev.orderId + ' va en camino.',\n  delivered: delivery ? 'Tu pedido ' + ev.orderId + ' fue entregado. ¡Gracias por elegir Retequeños!' : '¡Tu pedido ' + ev.orderId + ' está listo para recoger en Calle Alto Lima 1488!',\n  cancelled: 'Tu pedido ' + ev.orderId + ' fue anulado. Si es un error, escríbenos por aquí.',\n};\nconst text = texts[ev.status];\nif (!text) return [];\n// Si una persona atiende la conversación el aviso automático igual sale: es información del pedido\nreturn [{ json: { waId: ev.waId, orderId: ev.orderId, text, key: 'estado-' + ev.orderId + '-' + ev.status } }];"
       }
     },
     {
@@ -350,15 +351,12 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ waId: $json.waId, orderId: $json.orderId, text: $json.text, idempotencyKey: $json.key, template: $json.statusText ? { name: $env.WHATSAPP_TEMPLATE_ESTADO || 'rtq_estado_pedido', language: 'es', params: [$json.orderId, $json.statusText] } : undefined }) }}",
-        "options": {
-          "response": {
-            "response": {
-              "neverError": true
-            }
-          }
-        }
-      }
+        "jsonBody": "={{ JSON.stringify({ waId: $json.waId, orderId: $json.orderId, text: $json.text, idempotencyKey: $json.key }) }}",
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 4000
     }
   ],
   "connections": {

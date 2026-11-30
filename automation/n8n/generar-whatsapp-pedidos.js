@@ -1,7 +1,6 @@
 // Genera whatsapp-pedidos.workflow.json (flujo de n8n para importar). Ejecutar:
 //   node automation/n8n/generar-whatsapp-pedidos.js
-// El flujo no guarda credenciales: usa variables de entorno de n8n (RTQ_API_URL, RTQ_N8N_TOKEN,
-// WHATSAPP_TEMPLATE_ESTADO). Los textos para el cliente viven aquí; montos y estados vienen de la API.
+// El flujo no guarda credenciales: usa variables de entorno de n8n (RTQ_API_URL, RTQ_N8N_TOKEN).. Los textos para el cliente viven aquí; montos y estados vienen de la API.
 const fs = require('fs');
 const path = require('path');
 
@@ -12,18 +11,18 @@ const neverError = { response: { response: { neverError: true } } };
 
 let x = 0;
 const nodes = [];
-function node(name, type, typeVersion, parameters, position) {
-  nodes.push({ id: `rtq-wa-${++x}`, name, type: `n8n-nodes-base.${type}`, typeVersion, position, parameters });
+function node(name, type, typeVersion, parameters, position, extra = {}) {
+  nodes.push({ id: `rtq-wa-${++x}`, name, type: `n8n-nodes-base.${type}`, typeVersion, position, parameters, ...extra });
   return name;
 }
-const post = (name, route, jsonBody, position) => node(name, 'httpRequest', 4.2, {
+const post = (name, route, jsonBody, position, extra = {}, options = neverError) => node(name, 'httpRequest', 4.2, {
   method: 'POST', url: api(route), sendHeaders: true, headerParameters: tokenHeader,
-  sendBody: true, specifyBody: 'json', jsonBody, options: neverError,
-}, position);
+  sendBody: true, specifyBody: 'json', jsonBody, options,
+}, position, extra);
 const equals = (left, right, id) => ({ id, leftValue: left, rightValue: right, operator: { type: 'string', operation: 'equals' } });
 const condition = (conditions, combinator = 'and') => ({ conditions: { options: { caseSensitive: true, typeValidation: 'loose' }, conditions, combinator }, options: {} });
 
-node('Evento RETEQUE-OS', 'webhook', 2, { httpMethod: 'POST', path: 'rtq-whatsapp', responseMode: 'onReceived', options: {} }, [0, 300]);
+node('Evento RETEQUE-OS', 'webhook', 2, { httpMethod: 'POST', path: 'rtq-whatsapp', responseMode: 'lastNode', responseData: 'noData', options: {} }, [0, 300]);
 node('Token válido', 'if', 2, condition([equals('={{ $json.headers["x-rtq-token"] }}', '={{ $env.RTQ_N8N_TOKEN }}', 't1')]), [220, 300]);
 node('Tipo de evento', 'switch', 3, { rules: { values: [
   { conditions: condition([equals('={{ $json.body.event }}', 'whatsapp.message_received', 's1')]).conditions, renameOutput: true, outputKey: 'Mensaje' },
@@ -75,17 +74,20 @@ node('Redactar estado', 'code', 2, { mode: 'runOnceForAllItems', jsCode: `// Sol
 const ev = $input.first().json.body;
 const delivery = ev.mode === 'delivery';
 const texts = {
-  kitchen: ['ya está en cocina', '¡Tu pedido ' + ev.orderId + ' ya está en cocina!'],
-  delivery: ['va en camino', '🛵 Tu pedido ' + ev.orderId + ' va en camino.'],
-  delivered: [delivery ? 'fue entregado' : 'está listo', delivery ? 'Tu pedido ' + ev.orderId + ' fue entregado. ¡Gracias por elegir Retequeños!' : '¡Tu pedido ' + ev.orderId + ' está listo para recoger en Calle Alto Lima 1488!'],
-  cancelled: ['fue anulado', 'Tu pedido ' + ev.orderId + ' fue anulado. Si es un error, escríbenos por aquí.'],
+  kitchen: '¡Tu pedido ' + ev.orderId + ' ya está en cocina!',
+  delivery: '🛵 Tu pedido ' + ev.orderId + ' va en camino.',
+  delivered: delivery ? 'Tu pedido ' + ev.orderId + ' fue entregado. ¡Gracias por elegir Retequeños!' : '¡Tu pedido ' + ev.orderId + ' está listo para recoger en Calle Alto Lima 1488!',
+  cancelled: 'Tu pedido ' + ev.orderId + ' fue anulado. Si es un error, escríbenos por aquí.',
 };
-const t = texts[ev.status];
-if (!t) return [];
-return [{ json: { waId: ev.waId, orderId: ev.orderId, text: t[1], statusText: t[0], key: 'estado-' + ev.orderId + '-' + ev.status } }];` }, [660, 460]);
+const text = texts[ev.status];
+if (!text) return [];
+// Si una persona atiende la conversación el aviso automático igual sale: es información del pedido
+return [{ json: { waId: ev.waId, orderId: ev.orderId, text, key: 'estado-' + ev.orderId + '-' + ev.status } }];` }, [660, 460]);
 
-// Un solo nodo de envío: la API usa el texto dentro de las 24 horas y la plantilla fuera de ellas
-post('Enviar por WhatsApp', '/api/internal/whatsapp/send', `={{ JSON.stringify({ waId: $json.waId, orderId: $json.orderId, text: $json.text, idempotencyKey: $json.key, template: $json.statusText ? { name: $env.WHATSAPP_TEMPLATE_ESTADO || 'rtq_estado_pedido', language: 'es', params: [$json.orderId, $json.statusText] } : undefined }) }}`, [1560, 300]);
+// Un solo nodo de envío. La API manda el texto por WAHA y no duplica: si el envío falla (WAHA caído,
+// sesión sin vincular) el nodo da error y reintenta 3 veces con la misma idempotencyKey.
+post('Enviar por WhatsApp', '/api/internal/whatsapp/send', `={{ JSON.stringify({ waId: $json.waId, orderId: $json.orderId, text: $json.text, idempotencyKey: $json.key }) }}`, [1560, 300],
+  { retryOnFail: true, maxTries: 3, waitBetweenTries: 4000 }, {});
 
 const connections = {
   'Evento RETEQUE-OS': { main: [[{ node: 'Token válido', type: 'main', index: 0 }]] },

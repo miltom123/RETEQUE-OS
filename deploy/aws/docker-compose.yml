@@ -1,4 +1,4 @@
-# RETEQUE-OS en una VPS: API + n8n + Caddy (HTTPS automático con Let's Encrypt).
+# RETEQUE-OS en una VPS: API + n8n + WAHA (WhatsApp) + Caddy (HTTPS automático con Let's Encrypt).
 # Uso: deploy/aws/instalar.sh (crea .env y levanta todo). Los secretos viven solo en deploy/aws/.env.
 name: reteque-os
 
@@ -10,12 +10,16 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
-      # n8n se llama por la red interna de Docker, sin salir a Internet
+      # n8n y WAHA se llaman por la red interna de Docker, sin salir a Internet
       RTQ_N8N_WHATSAPP_URL: http://n8n:5678/webhook/rtq-whatsapp
       RTQ_N8N_WEBHOOK_URL: http://n8n:5678/webhook/rtq-despacho
       RTQ_PUBLIC_URL: https://${API_HOST}
+      WAHA_URL: http://waha:3000
+      WAHA_SESSION: default
     volumes:
       - api-data:/app/data
+    depends_on:
+      - waha
     mem_limit: 512m
 
   n8n:
@@ -30,17 +34,51 @@ services:
       N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
       GENERIC_TIMEZONE: America/Lima
       TZ: America/Lima
-      # Los flujos leen la dirección de la API y el token con $env
+      # Los flujos leen la dirección de la API, de WAHA y los tokens con $env
       N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
       N8N_DIAGNOSTICS_ENABLED: "false"
       N8N_PERSONALIZATION_ENABLED: "false"
       RTQ_API_URL: http://api:3000
       RTQ_N8N_TOKEN: ${RTQ_N8N_TOKEN}
-      WHATSAPP_TEMPLATE_ESTADO: ${WHATSAPP_TEMPLATE_ESTADO:-rtq_estado_pedido}
+      # Solo el flujo de despacho escribe directo a WAHA (grupo de motorizados, operador y motorizado)
+      WAHA_URL: http://waha:3000
+      WAHA_API_KEY: ${WAHA_API_KEY}
+      WAHA_SESSION: default
+      WAHA_GROUP_CHAT_ID: ${WAHA_GROUP_CHAT_ID:-}
     volumes:
       - n8n-data:/home/node/.n8n
       - ../../automation/n8n:/workflows:ro
     mem_limit: 900m
+
+  # WAHA Core con el motor NOWEB (sin navegador: cabe en 2 GB). La sesión de WhatsApp queda en el
+  # volumen waha-sessions y sobrevive a reinicios; el número se vincula una sola vez con un QR.
+  waha:
+    image: ${WAHA_IMAGE:-devlikeapro/waha:noweb}
+    restart: unless-stopped
+    environment:
+      WHATSAPP_DEFAULT_ENGINE: NOWEB
+      WAHA_API_KEY: ${WAHA_API_KEY}
+      WAHA_DASHBOARD_ENABLED: "true"
+      WAHA_DASHBOARD_USERNAME: ${WAHA_DASHBOARD_USERNAME:-admin}
+      WAHA_DASHBOARD_PASSWORD: ${WAHA_DASHBOARD_PASSWORD}
+      WHATSAPP_SWAGGER_ENABLED: "false"
+      WAHA_PRINT_QR: "false"
+      WAHA_LOG_LEVEL: info
+      TZ: America/Lima
+      # Tras reiniciar el servidor las sesiones vinculadas vuelven a arrancar solas
+      WHATSAPP_RESTART_ALL_SESSIONS: "True"
+      WAHA_RESTART_ALL_SESSIONS: "True"
+      # Eventos hacia la API por la red interna, firmados con HMAC-SHA512 y con reintentos
+      WHATSAPP_HOOK_URL: http://api:3000/webhooks/waha
+      WHATSAPP_HOOK_EVENTS: message,session.status
+      WHATSAPP_HOOK_HMAC_KEY: ${WAHA_HOOK_HMAC_KEY}
+      WHATSAPP_HOOK_RETRIES_POLICY: exponential
+      WHATSAPP_HOOK_RETRIES_DELAY_SECONDS: "2"
+      WHATSAPP_HOOK_RETRIES_ATTEMPTS: "8"
+    volumes:
+      - waha-sessions:/app/.sessions
+      - waha-media:/app/.media
+    mem_limit: 700m
 
   caddy:
     image: caddy:2-alpine
@@ -51,6 +89,7 @@ services:
     environment:
       API_HOST: ${API_HOST}
       N8N_HOST: ${N8N_HOST}
+      WAHA_HOST: ${WAHA_HOST}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
@@ -58,9 +97,12 @@ services:
     depends_on:
       - api
       - n8n
+      - waha
 
 volumes:
   api-data:
   n8n-data:
+  waha-sessions:
+  waha-media:
   caddy-data:
   caddy-config:

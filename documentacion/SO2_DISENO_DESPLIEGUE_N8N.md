@@ -1,3 +1,5 @@
+> **Actualización (2026-11-30):** el diseño original de este documento usaba la WhatsApp Cloud API de Meta. Esa integración se retiró: WhatsApp funciona ahora solo con **WAHA** (webhook `/webhooks/waha` con firma HMAC-SHA512, envío por `/api/sendText`, sin plantillas ni ventana de 24 horas). Donde el texto mencione a Meta, léase WAHA. Ver `WHATSAPP_N8N_PUESTA_EN_MARCHA.md`.
+
 # Diseño y arquitectura de la implementación de n8n en RETEQUE-OS
 
 > **Curso:** Sistemas Operativos II · **Proyecto:** RETEQUE-OS (Retequeños, Tacna)

@@ -169,7 +169,8 @@ class UsersRepository {
 // Conversaciones y mensajes de WhatsApp (tablas whatsapp_conversations y whatsapp_messages)
 class WhatsappRepository {
   constructor(db) { this.db = db; }
-  recordInbound({ wamid, waId, kind, text, at }) { return this.db.operation('wa.inbound', { wamid, waId, kind, text, at }); }
+  recordInbound({ messageId, waId, kind, text, at }) { return this.db.operation('wa.inbound', { messageId, waId, kind, text, at }); }
+  forgetInbound(messageId) { return this.db.operation('wa.inbound.forget', { messageId }); }
   getConversation(waId) { return this.db.operation('wa.conversation.get', { waId }); }
   saveConversation(waId, patch) {
     const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
@@ -177,7 +178,7 @@ class WhatsappRepository {
   }
   findOutbound(idempotencyKey) { return this.db.operation('wa.outbound.find', { idempotencyKey }); }
   recordOutbound(message) { return this.db.operation('wa.outbound.insert', message); }
-  updateMessageStatus(wamid, status) { return this.db.operation('wa.status', { wamid, status }); }
+  updateMessageStatus(messageId, status) { return this.db.operation('wa.status', { messageId, status }); }
 }
 
 function createPostgresRepositories(options) {

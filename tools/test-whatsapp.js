@@ -1,4 +1,5 @@
-// Pruebas de WhatsApp (Meta) + n8n con servidores simulados en local. Nunca llama a Meta de verdad.
+// Pruebas de WhatsApp (WAHA) + n8n con servidores simulados en local. Nunca llama a WhatsApp de verdad:
+// los eventos de WAHA son simulados con la forma documentada (message, session.status, firma HMAC-SHA512).
 // Con RTQ_STORAGE=postgres (test-postgres.js) corre contra la base real del clúster temporal.
 const fs = require('fs');
 const os = require('os');
@@ -13,18 +14,18 @@ const STORAGE = process.env.RTQ_STORAGE === 'postgres' ? 'postgres' : 'json';
 const root = path.resolve(__dirname, '..');
 const silent = { log() {}, warn() {} };
 const cleanup = [];
-const APP_SECRET = 'secreto-de-app-de-prueba';
-const VERIFY = 'token-verificacion-prueba';
+const HMAC_KEY = 'clave-hmac-de-prueba-0123456789';
+const WAHA_KEY = 'clave-waha-de-prueba';
 const SERVICE = 'token-servicio-n8n-prueba-0123456789';
 
-// Meta (Graph API) y n8n simulados: guardan lo que reciben
+// WAHA y n8n simulados: guardan lo que reciben
 async function fakeServer(handler) {
   const received = [];
   const server = http.createServer((req, res) => {
     let body = '';
     req.on('data', c => body += c);
     req.on('end', () => {
-      const entry = { url: req.url, headers: req.headers, body: body ? JSON.parse(body) : null };
+      const entry = { method: req.method, url: req.url, headers: req.headers, body: body ? JSON.parse(body) : null };
       received.push(entry);
       const [status, data] = handler(entry);
       res.writeHead(status, { 'Content-Type': 'application/json' });
@@ -37,30 +38,47 @@ async function fakeServer(handler) {
 }
 
 async function run() {
-  // 1. Funciones puras: firma, lectura del aviso y código del pedido
-  const rawSample = Buffer.from('{"a":1}');
-  const goodSig = 'sha256=' + crypto.createHmac('sha256', APP_SECRET).update(rawSample).digest('hex');
-  assert.equal(verifySignature(rawSample, goodSig, APP_SECRET), true);
-  assert.equal(verifySignature(rawSample, goodSig.slice(0, -2) + '00', APP_SECRET), false, 'Firma alterada');
-  assert.equal(verifySignature(rawSample, goodSig, ''), false, 'Sin App Secret no se acepta nada');
-  assert.equal(verifySignature(rawSample, undefined, APP_SECRET), false);
+  // 1. Funciones puras: firma HMAC-SHA512, lectura del aviso y código del pedido
+  const rawSample = Buffer.from('{"event":"message","session":"default"}');
+  const goodSig = crypto.createHmac('sha512', HMAC_KEY).update(rawSample).digest('hex');
+  assert.equal(verifySignature(rawSample, goodSig, 'sha512', HMAC_KEY), true);
+  assert.equal(verifySignature(rawSample, goodSig.slice(0, -2) + '00', 'sha512', HMAC_KEY), false, 'Firma alterada');
+  assert.equal(verifySignature(rawSample, goodSig, 'sha512', ''), false, 'Sin clave no se acepta nada');
+  assert.equal(verifySignature(rawSample, goodSig, 'sha256', HMAC_KEY), false, 'Otro algoritmo no se acepta');
+  assert.equal(verifySignature(rawSample, undefined, 'sha512', HMAC_KEY), false);
   assert.equal(findOrderCode('hola quiero confirmar mi pedido rtq-0a1b2c3d4e5f gracias'), 'RTQ-0A1B2C3D4E5F');
   assert.equal(findOrderCode('RTQ-123'), null);
-  assert.deepEqual(parseWebhook({ entry: [{ changes: [{ field: 'messages', value: { messages: [{ id: 'x', from: 'no-numero', type: 'text', text: { body: 'a' } }] } }] }] }).messages, [], 'Remitente inválido');
+  const ev = payload => ({ event: 'message', session: 'default', payload });
+  assert.deepEqual(parseWebhook(ev({ id: 'x', from: '123@g.us', fromMe: false, body: 'hola' })).messages, [], 'Grupos ignorados');
+  assert.deepEqual(parseWebhook(ev({ id: 'x', from: 'status@broadcast', fromMe: false, body: 'a' })).messages, [], 'Estados ignorados');
+  assert.deepEqual(parseWebhook(ev({ id: 'true_51912345678@c.us_AAA', from: '51912345678@c.us', fromMe: true, body: 'a' })).messages, [], 'Mensajes propios ignorados');
+  assert.deepEqual(parseWebhook(ev({ id: 'false_x_AAA', from: '51912345678@c.us', fromMe: true, body: 'a' })).messages, [], 'fromMe ignorado aunque el id no lo diga');
+  assert.equal(parseWebhook(ev({ id: 'false_x_AAA', from: '519123@c.us', fromMe: false, body: 'a' })).messages.length, 0, 'Número demasiado corto');
+  assert.equal(parseWebhook({ event: 'message.reaction', payload: {} }).messages.length, 0);
+  assert.equal(parseWebhook({ event: 'session.status', payload: { status: 'WORKING' } }).sessionStatus, 'WORKING');
+  const lidAlt = parseWebhook(ev({ id: 'false_y_AAA', from: '99887766554433@lid', fromMe: false, body: 'a', _data: { key: { remoteJidAlt: '51912345678@s.whatsapp.net' } } })).messages[0];
+  assert.equal(lidAlt.waId, '51912345678', 'El @lid se resuelve con el celular que trae el motor');
+  assert.equal(parseWebhook(ev({ id: 'false_z_AAA', from: '99887766554433@lid', fromMe: false, body: 'a' })).messages[0].lid, '99887766554433', 'Sin celular se devuelve el lid para consultarlo');
 
-  // 2. App con Meta y n8n simulados
-  let metaRejects = false;
-  const meta = await fakeServer(entry => metaRejects
-    ? [400, { error: { code: 131047, message: 'Re-engagement message' } }]
-    : [200, { messages: [{ id: 'wamid.salida.' + crypto.randomBytes(4).toString('hex') }] }]);
-  const n8n = await fakeServer(() => [200, { ok: true }]);
+  // 2. App con WAHA y n8n simulados
+  let wahaDown = false, wahaRejects = false, lidPhone = '';
+  const sessionStatus = { status: 'WORKING' };
+  const waha = await fakeServer(entry => {
+    if (wahaDown) return [503, { message: 'down' }];
+    if (entry.url.startsWith('/api/sessions/')) return [200, { name: 'default', status: sessionStatus.status }];
+    if (entry.url.includes('/lids/')) return lidPhone ? [200, { lid: '1', pn: lidPhone + '@c.us' }] : [404, {}];
+    if (wahaRejects) return [422, { message: 'Session status is not as expected', status: 'SCAN_QR_CODE' }];
+    return [201, { id: 'true_' + entry.body.chatId + '_' + crypto.randomBytes(4).toString('hex').toUpperCase(), _data: {} }];
+  });
+  let n8nDown = false;
+  const n8n = await fakeServer(() => n8nDown ? [502, {}] : [200, { ok: true }]);
   let clock = Date.now();
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rtq-whatsapp-test-'));
   for (const name of ['catalog.db.json', 'store.config.json']) fs.copyFileSync(path.join(root, 'data', name), path.join(dataDir, name));
   cleanup.push(() => fs.rmSync(dataDir, { recursive: true, force: true }));
   const env = {
-    META_APP_SECRET: APP_SECRET, META_WEBHOOK_VERIFY_TOKEN: VERIFY, META_ACCESS_TOKEN: 'token-meta-prueba', META_PHONE_NUMBER_ID: '123456789012345',
-    META_GRAPH_URL: meta.url + '/v23.0', RTQ_N8N_WHATSAPP_URL: n8n.url + '/webhook/rtq-whatsapp', RTQ_N8N_TOKEN: SERVICE,
+    WAHA_URL: waha.url, WAHA_API_KEY: WAHA_KEY, WAHA_SESSION: 'default', WAHA_HOOK_HMAC_KEY: HMAC_KEY,
+    RTQ_N8N_WHATSAPP_URL: n8n.url + '/webhook/rtq-whatsapp', RTQ_N8N_TOKEN: SERVICE,
   };
   const app = createApp({ dataDir, logger: silent, storage: STORAGE, env, now: () => clock });
   await new Promise(r => app.server.listen(0, '127.0.0.1', r));
@@ -76,63 +94,79 @@ async function run() {
   const unique = Date.now().toString().slice(-8);
   const waId = '519' + unique;
   const phone = '9' + unique;
-  const webhook = messages => {
-    const raw = JSON.stringify({ object: 'whatsapp_business_account', entry: [{ id: 'WABA', changes: [{ field: 'messages', value: {
-      messaging_product: 'whatsapp', contacts: [{ wa_id: waId, profile: { name: 'Ana Prueba' } }], ...messages } }] }] });
-    return call('/webhooks/whatsapp', { method: 'POST', raw, headers: { 'x-hub-signature-256': 'sha256=' + crypto.createHmac('sha256', APP_SECRET).update(raw).digest('hex') } });
+  const signed = payload => {
+    const raw = JSON.stringify(payload);
+    return { raw, headers: { 'x-webhook-hmac': crypto.createHmac('sha512', HMAC_KEY).update(raw).digest('hex'), 'x-webhook-hmac-algorithm': 'sha512' } };
   };
-  const textMessage = (id, body) => ({ messages: [{ id, from: waId, timestamp: String(Math.floor(clock / 1000)), type: 'text', text: { body } }] });
+  const webhook = payload => { const s = signed(payload); return call('/webhooks/waha', { method: 'POST', raw: s.raw, headers: s.headers }); };
+  const textMessage = (id, body, extra = {}) => ({
+    id: `evt_${id}`, event: 'message', session: 'default', me: { id: '51900000000@c.us', pushName: 'Retequeños' },
+    payload: { id, timestamp: Math.floor(clock / 1000), from: `${waId}@c.us`, fromMe: false, to: '51900000000@c.us', body, hasMedia: false, _data: { notifyName: 'Ana Prueba' }, ...extra },
+    engine: 'NOWEB', environment: { tier: 'CORE' },
+  });
 
-  // 3. Verificación del webhook por Meta
-  assert.equal((await call(`/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=otro&hub.challenge=123`)).status, 403);
-  const verified = await call(`/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=${VERIFY}&hub.challenge=987654`);
-  assert.equal(verified.status, 200); assert.equal(verified.body, 987654);
+  // 3. El webhook solo acepta avisos firmados por WAHA
+  assert.equal((await call('/webhooks/waha', { method: 'POST', raw: '{}' })).status, 401);
+  assert.equal((await call('/webhooks/waha', { method: 'POST', raw: '{}', headers: { 'x-webhook-hmac': '0'.repeat(128), 'x-webhook-hmac-algorithm': 'sha512' } })).status, 401);
+  assert.equal((await call('/webhooks/waha')).status, 405);
+  assert.equal((await call('/webhooks/whatsapp', { method: 'POST', raw: '{}' })).status, 404, 'La ruta anterior de WhatsApp ya no existe');
+  const badJson = '{no es json';
+  assert.equal((await call('/webhooks/waha', { method: 'POST', raw: badJson, headers: { 'x-webhook-hmac': crypto.createHmac('sha512', HMAC_KEY).update(badJson).digest('hex') } })).status, 400);
 
-  // 4. Avisos sin firma o con firma falsa se rechazan
-  assert.equal((await call('/webhooks/whatsapp', { method: 'POST', raw: '{}' })).status, 401);
-  assert.equal((await call('/webhooks/whatsapp', { method: 'POST', raw: '{}', headers: { 'x-hub-signature-256': 'sha256=' + '0'.repeat(64) } })).status, 401);
-
-  // 5. Pedido web por confirmar y mensaje del cliente con el código
+  // 4. Pedido web por confirmar y mensaje del cliente con el código
   const created = await call('/api/public/orders', { method: 'POST', headers: { 'Idempotency-Key': `wa-prueba-${unique}-1` },
     body: { mode: 'pickup', customer: { name: 'Ana Prueba', phone }, items: [{ productId: 'clasicos', qty: 1 }] } });
   assert.equal(created.status, 201);
   const code = created.body.code;
-  const wamid = `wamid.entrada.${unique}`;
-  assert.equal((await webhook(textMessage(wamid, `Hola, quiero confirmar mi pedido ${code} (total S/ 16.00).`))).status, 200);
+  const messageId = `false_${waId}@c.us_3EB0${unique}`;
+  assert.equal((await webhook(textMessage(messageId, `Hola, quiero confirmar mi pedido ${code} (total S/ 16.00).`))).status, 200);
   const events = () => n8n.received.filter(e => e.body.waId === waId);
   assert.equal(events().length, 1);
   assert.equal(events()[0].body.event, 'whatsapp.message_received');
   assert.equal(events()[0].body.orderCode, code);
+  assert.equal(events()[0].body.name, 'Ana Prueba');
   assert.equal(events()[0].headers['x-rtq-token'], SERVICE, 'n8n recibe el token compartido');
-  assert.equal((await webhook(textMessage(wamid, 'repetido'))).status, 200);
-  assert.equal(events().length, 1, 'Meta reenvía el aviso: el mismo wamid no se procesa dos veces');
+  assert.equal((await webhook(textMessage(messageId, 'repetido'))).status, 200);
+  assert.equal(events().length, 1, 'WAHA reintenta el aviso: el mismo mensaje no se procesa dos veces');
+
+  // 5. Mensajes propios, grupos y estados que llegan por el webhook no generan nada
+  const before = n8n.received.length;
+  assert.equal((await webhook(textMessage(`true_${waId}@c.us_SALIDA1`, 'Tu pedido quedó confirmado', { fromMe: true }))).status, 200);
+  assert.equal((await webhook(textMessage('false_grupo_1', 'hola grupo', { from: '120363000000000000@g.us' }))).status, 200);
+  assert.equal((await webhook({ event: 'session.status', session: 'default', payload: { status: 'WORKING' } })).status, 200);
+  assert.equal(n8n.received.length, before, 'Mensajes propios, grupos y estado de sesión no avisan a n8n');
 
   // 6. Rutas internas: token obligatorio, contexto y confirmación
   assert.equal((await call(`/api/internal/whatsapp/context/${waId}`)).status, 401);
   assert.equal((await call(`/api/internal/whatsapp/context/${waId}`, { headers: { 'x-rtq-token': 'otro-token-que-no-es-el-de-servicio' } })).status, 401);
   const ctx = await internal(`/api/internal/whatsapp/context/${waId}`);
-  assert.equal(ctx.body.known, true); assert.equal(ctx.body.insideWindow, true); assert.equal(ctx.body.handoff, false);
+  assert.equal(ctx.body.known, true); assert.equal(ctx.body.handoff, false);
+  assert.equal('insideWindow' in ctx.body, false, 'WAHA no tiene ventana de 24 horas');
   const confirmed = await internal('/api/internal/whatsapp/confirm', { code, waId });
   assert.equal(confirmed.status, 200); assert.equal(confirmed.body.state, 'confirmed');
   assert.equal(confirmed.body.order.status, 'new', 'El pedido pasa a Nuevos');
   assert.equal(confirmed.body.phoneMatches, true);
   assert.equal(confirmed.body.order.firstName, 'Ana');
-  assert.equal((await internal('/api/internal/whatsapp/confirm', { code, waId })).body.state, 'already_confirmed');
+  assert.equal((await internal('/api/internal/whatsapp/confirm', { code, waId })).body.state, 'already_confirmed', 'Confirmar dos veces no duplica el pedido');
   assert.equal((await internal('/api/internal/whatsapp/confirm', { code: 'RTQ-000000000000', waId })).status, 404);
   assert.equal((await internal('/api/internal/whatsapp/confirm', { code: 'hola', waId })).status, 400);
   assert.equal((await internal(`/api/internal/whatsapp/context/${waId}`)).body.order.id, code, 'La conversación queda ligada al pedido');
 
-  // 7. Envío dentro de las 24 horas, sin duplicar con la misma clave
+  // 7. Envío por WAHA, sin duplicar con la misma clave
   const sent = await internal('/api/internal/whatsapp/send', { waId, text: '¡Gracias, Ana! Tu pedido quedó confirmado.', orderId: code, idempotencyKey: `confirmado-${code}` });
   assert.equal(sent.status, 200); assert.equal(sent.body.kind, 'text');
-  const toMeta = () => meta.received.filter(e => e.body && e.body.to === waId);
-  assert.equal(toMeta().length, 1);
-  assert.equal(toMeta()[0].url, '/v23.0/123456789012345/messages');
-  assert.equal(toMeta()[0].headers.authorization, 'Bearer token-meta-prueba');
-  assert.equal(toMeta()[0].body.text.body, '¡Gracias, Ana! Tu pedido quedó confirmado.');
+  const toWaha = () => waha.received.filter(e => e.url === '/api/sendText');
+  assert.equal(toWaha().length, 1);
+  assert.equal(toWaha()[0].method, 'POST');
+  assert.equal(toWaha()[0].headers['x-api-key'], WAHA_KEY);
+  assert.deepEqual(toWaha()[0].body, { session: 'default', chatId: `${waId}@c.us`, text: '¡Gracias, Ana! Tu pedido quedó confirmado.' });
   const again = await internal('/api/internal/whatsapp/send', { waId, text: 'otra vez', idempotencyKey: `confirmado-${code}` });
-  assert.equal(again.body.duplicate, true); assert.equal(toMeta().length, 1, 'Un reintento de n8n no envía dos veces');
+  assert.equal(again.body.duplicate, true); assert.equal(toWaha().length, 1, 'Un reintento de n8n no envía dos veces');
   assert.equal((await internal('/api/internal/whatsapp/send', { waId, text: 'sin clave' })).status, 400);
+  assert.equal((await internal('/api/internal/whatsapp/send', { waId, idempotencyKey: `vacio-${code}` })).status, 400, 'Sin texto no se envía');
+  const concurrent = await Promise.all([1, 2].map(() => internal('/api/internal/whatsapp/send', { waId, text: 'doble clic', idempotencyKey: `concurrente-${code}` })));
+  assert.equal(toWaha().filter(e => e.body.text === 'doble clic').length, 1, 'Dos envíos simultáneos con la misma clave salen una sola vez');
+  assert.ok(concurrent.some(r => r.status === 200), 'Uno de los dos se envió');
 
   // 8. Cambio de estado desde el panel: se avisa a n8n
   const login = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'administrador', password: '1234' }) });
@@ -141,68 +175,100 @@ async function run() {
   await new Promise(r => setTimeout(r, 200));
   const statusEvent = events().find(e => e.body.event === 'order.status_changed');
   assert.ok(statusEvent, 'n8n recibe el cambio de estado');
-  assert.equal(statusEvent.body.status, 'kitchen'); assert.equal(statusEvent.body.waId, waId); assert.equal(statusEvent.body.insideWindow, true);
+  assert.equal(statusEvent.body.status, 'kitchen'); assert.equal(statusEvent.body.waId, waId);
+  assert.equal('insideWindow' in statusEvent.body, false);
 
-  // 9. Pasadas 24 horas: texto libre no, plantilla sí
-  clock += 25 * 60 * 60 * 1000;
-  const closed = await internal('/api/internal/whatsapp/send', { waId, text: 'Tu pedido está listo', idempotencyKey: `listo-${code}` });
-  assert.equal(closed.status, 409); assert.equal(closed.body.code, 'window_closed');
-  const viaTemplate = await internal('/api/internal/whatsapp/send', { waId, text: 'Tu pedido está listo', template: { name: 'rtq_estado_pedido', language: 'es', params: [code, 'listo para recoger'] }, idempotencyKey: `listo-plantilla-${code}` });
-  assert.equal(viaTemplate.status, 200); assert.equal(viaTemplate.body.kind, 'template');
-  const templateMsg = toMeta()[toMeta().length - 1].body;
-  assert.equal(templateMsg.type, 'template'); assert.equal(templateMsg.template.name, 'rtq_estado_pedido');
-  assert.deepEqual(templateMsg.template.components[0].parameters.map(p => p.text), [code, 'listo para recoger']);
-  assert.equal((await internal('/api/internal/whatsapp/send', { waId, template: { name: 'Mala Plantilla!' }, idempotencyKey: `mala-${code}` })).status, 400);
+  // 9. Fallos de WAHA: error claro, sin guardar el envío, y el reintento con la misma clave sale
+  wahaDown = true;
+  const down = await internal('/api/internal/whatsapp/send', { waId, text: 'Tu pedido está listo', idempotencyKey: `listo-${code}` });
+  assert.equal(down.status, 502); assert.equal(down.body.code, 'waha_rejected');
+  wahaDown = false; wahaRejects = true;
+  const rejected = await internal('/api/internal/whatsapp/send', { waId, text: 'Tu pedido está listo', idempotencyKey: `listo-${code}` });
+  assert.equal(rejected.status, 502); assert.equal(rejected.body.code, 'waha_rejected'); assert.match(rejected.body.error, /Session status/);
+  wahaRejects = false;
+  const retried = await internal('/api/internal/whatsapp/send', { waId, text: 'Tu pedido está listo', idempotencyKey: `listo-${code}` });
+  assert.equal(retried.status, 200); assert.equal(retried.body.duplicate, false, 'El reintento con la misma clave sí sale');
+  assert.equal(toWaha().filter(e => e.body.text === 'Tu pedido está listo' && e.body.chatId === `${waId}@c.us`).length, 3, 'Se intentó tres veces; solo la última quedó registrada');
+  assert.equal((await internal('/api/internal/whatsapp/send', { waId, text: 'Tu pedido está listo', idempotencyKey: `listo-${code}` })).body.duplicate, true);
 
-  // 10. Meta rechaza un envío: n8n recibe el error y puede reintentar con la misma clave
-  metaRejects = true;
-  const rejected = await internal('/api/internal/whatsapp/send', { waId, template: { name: 'rtq_estado_pedido', params: [code, 'x'] }, idempotencyKey: `rechazo-${code}` });
-  assert.equal(rejected.status, 502); assert.equal(rejected.body.code, 'meta_rejected'); assert.match(rejected.body.error, /131047/);
-  metaRejects = false;
-  assert.equal((await internal('/api/internal/whatsapp/send', { waId, template: { name: 'rtq_estado_pedido', params: [code, 'x'] }, idempotencyKey: `rechazo-${code}` })).status, 200, 'El reintento con la misma clave sí sale');
+  // 10. Si n8n no responde, el aviso falla para que WAHA reintente y el mensaje no se pierde ni se duplica
+  const retryId = `false_${waId}@c.us_3EB0REINTENTO`;
+  n8nDown = true;
+  assert.equal((await webhook(textMessage(retryId, 'quiero hablar con una persona'))).status, 500, 'WAHA reintentará: la API responde 500');
+  n8nDown = false;
+  const beforeRetry = events().length;
+  assert.equal((await webhook(textMessage(retryId, 'quiero hablar con una persona'))).status, 200, 'La reentrega de WAHA se procesa');
+  assert.equal(events().length, beforeRetry + 1, 'n8n recibe el mensaje una sola vez');
+  assert.equal((await webhook(textMessage(retryId, 'quiero hablar con una persona'))).status, 200);
+  assert.equal(events().length, beforeRetry + 1, 'Y la tercera entrega ya no se repite');
 
-  // 11. Atención humana y estados de entrega
+  // 11. Atención humana
   assert.equal((await internal('/api/internal/whatsapp/handoff', { waId, active: true })).body.handoff, true);
   assert.equal((await internal('/api/internal/whatsapp/handoff', { waId, active: 'sí' })).status, 400);
-  assert.equal((await webhook(textMessage(`wamid.entrada2.${unique}`, 'quiero hablar con una persona'))).status, 200);
+  assert.equal((await webhook(textMessage(`false_${waId}@c.us_3EB0TRES`, 'hola otra vez'))).status, 200);
   const last = events().filter(e => e.body.event === 'whatsapp.message_received').pop();
   assert.equal(last.body.handoff, true, 'n8n sabe que la conversación está con una persona');
   assert.equal(last.body.activeOrderId, code);
-  assert.equal((await internal(`/api/internal/whatsapp/context/${waId}`)).body.insideWindow, true, 'El mensaje nuevo reabre la ventana de 24 horas');
-  assert.equal((await webhook({ statuses: [{ id: toMeta()[0].body ? sent.body.messageId : '', status: 'read', recipient_id: waId }] })).status, 200);
 
-  // 12. Pedido anulado: no se confirma
+  // 12. Remitente @lid: se resuelve con WAHA; si no se conoce, se ignora sin romper
+  const lidMessage = (id, extra) => textMessage(id, 'hola', { from: '99887766554433@lid', ...extra });
+  lidPhone = waId;
+  const beforeLid = events().length;
+  assert.equal((await webhook(lidMessage('false_lid_1'))).status, 200);
+  assert.equal(events().length, beforeLid + 1, 'El @lid se resolvió con GET /lids/{lid}');
+  assert.ok(waha.received.some(e => e.url === '/api/default/lids/99887766554433' && e.headers['x-api-key'] === WAHA_KEY));
+  lidPhone = '';
+  assert.equal((await webhook(lidMessage('false_lid_2'))).status, 200);
+  assert.equal(events().length, beforeLid + 1, 'Un @lid sin celular conocido no genera eventos');
+
+  // 13. Estado de la sesión (para saber si falta vincular el QR)
+  assert.equal((await call('/api/internal/whatsapp/status')).status, 401);
+  assert.deepEqual((await internal('/api/internal/whatsapp/status')).body, { session: 'default', status: 'WORKING', lastEvent: 'WORKING' });
+  sessionStatus.status = 'SCAN_QR_CODE';
+  assert.equal((await internal('/api/internal/whatsapp/status')).body.status, 'SCAN_QR_CODE');
+  wahaDown = true;
+  assert.equal((await internal('/api/internal/whatsapp/status')).status, 502);
+  wahaDown = false;
+
+  // 14. Pedido anulado: no se confirma
   const second = await call('/api/public/orders', { method: 'POST', headers: { 'Idempotency-Key': `wa-prueba-${unique}-2` },
     body: { mode: 'pickup', customer: { name: 'Ana Prueba', phone }, items: [{ productId: 'clasicos', qty: 2 }] } });
   await call('/api/pedidos/' + second.body.code, { method: 'PATCH', headers: admin, body: { status: 'cancelled' } });
   const cancelledTry = await internal('/api/internal/whatsapp/confirm', { code: second.body.code, waId });
   assert.equal(cancelledTry.status, 409); assert.equal(cancelledTry.body.code, 'cancelled');
 
-  // 13. Los textos del flujo de n8n con las respuestas reales de la API (se ejecuta el código de sus nodos)
+  // 15. Los textos del flujo de n8n con las respuestas reales de la API (se ejecuta el código de sus nodos)
   const workflow = JSON.parse(fs.readFileSync(path.join(root, 'automation', 'n8n', 'whatsapp-pedidos.workflow.json'), 'utf8'));
   const codeOf = name => workflow.nodes.find(n => n.name === name).parameters.jsCode;
   const runNode = (name, { json, ev }) => new Function('$json', '$', '$input', codeOf(name))(json, () => ({ item: { json: { body: ev } } }), { first: () => ({ json: { body: ev } }) });
   const inbound = events().find(e => e.body.event === 'whatsapp.message_received').body;
   const reply = runNode('Redactar confirmación', { json: confirmed.body, ev: inbound }).json;
   assert.match(reply.text, new RegExp(code)); assert.ok(reply.text.includes('S/ 16.00')); assert.match(reply.text, /^¡Listo, Ana!/);
-  assert.equal(reply.waId, waId); assert.equal(reply.key, 'confirmacion-' + wamid);
+  assert.equal(reply.waId, waId); assert.equal(reply.key, 'confirmacion-' + messageId);
   assert.match(runNode('Redactar confirmación', { json: cancelledTry.body, ev: inbound }).json.text, /anulado o venció/);
   assert.match(runNode('Redactar confirmación', { json: { ok: false, code: 'not_found' }, ev: inbound }).json.text, /No encontramos/);
   const kitchenText = runNode('Redactar estado', { ev: statusEvent.body });
-  assert.equal(kitchenText.length, 1); assert.match(kitchenText[0].json.text, /en cocina/); assert.equal(kitchenText[0].json.statusText, 'ya está en cocina');
+  assert.equal(kitchenText.length, 1); assert.match(kitchenText[0].json.text, /en cocina/);
+  assert.equal(kitchenText[0].json.key, `estado-${code}-kitchen`, 'La clave evita avisar dos veces el mismo estado');
   assert.deepEqual(runNode('Redactar estado', { ev: { ...statusEvent.body, status: 'new' } }), [], 'En estados sin aviso no se envía nada');
   assert.match(runNode('Redactar ayuda', { ev: { ...inbound, activeOrderId: null } }).json.text, /RTQ-/);
   const sendNode = workflow.nodes.find(n => n.name === 'Enviar por WhatsApp');
   assert.ok(sendNode.parameters.url.endsWith('/api/internal/whatsapp/send'));
+  assert.equal(sendNode.retryOnFail, true, 'El envío reintenta con la misma clave'); assert.equal(sendNode.maxTries, 3);
+  assert.ok(!JSON.stringify(sendNode.parameters).includes('template'), 'Sin plantillas');
   assert.ok(!JSON.stringify(workflow).match(/sb_secret|EAA[A-Za-z0-9]{20}/), 'El flujo no lleva claves');
+  const dispatch = JSON.parse(fs.readFileSync(path.join(root, 'automation', 'n8n', 'despacho-motorizado.workflow.json'), 'utf8'));
+  const dispatchSends = dispatch.nodes.filter(n => /sendText/.test(n.parameters.url || ''));
+  assert.equal(dispatchSends.length, 3, 'El despacho envía grupo, operador y motorizado por WAHA');
+  for (const n of dispatchSends) assert.ok(JSON.stringify(n.parameters).includes('WAHA_API_KEY'));
 
-  // 14. El historial persiste tras reiniciar (archivo o base de datos)
+  // 16. El historial persiste tras reiniciar (archivo o base de datos)
   const restarted = createApp({ dataDir, logger: silent, storage: STORAGE, env, now: () => clock });
   const conversation = await restarted.repos.whatsapp.getConversation(waId);
   assert.equal(conversation.orderId, code); assert.equal(conversation.handoff, true);
   assert.equal(Boolean(await restarted.repos.whatsapp.findOutbound(`confirmado-${code}`)), true);
 
-  console.log('WhatsApp y n8n: firma de Meta, verificación, duplicados, confirmación por código, ventana de 24 h, plantillas, errores de Meta, avisos de estado, atención humana y persistencia: PASS');
+  console.log('WhatsApp (WAHA) y n8n: firma HMAC, duplicados, mensajes propios/grupos, confirmación por código, envío idempotente, fallos y reintentos, @lid, estado de sesión, avisos de estado, atención humana y persistencia: PASS');
 }
 
 run().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => { for (const fn of cleanup.reverse()) { try { fn(); } catch {} } });

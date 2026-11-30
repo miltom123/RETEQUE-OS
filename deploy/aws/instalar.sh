@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Instala RETEQUE-OS en una VPS Ubuntu 24.04 (por ejemplo EC2 t3.small) y lo deja en marcha.
+# Instala RETEQUE-OS (API, n8n y WAHA para WhatsApp) en una VPS Ubuntu 24.04 (por ejemplo EC2 t3.small).
 #   curl -fsSL https://raw.githubusercontent.com/miltom123/RETEQUE-OS/main/deploy/aws/instalar.sh -o instalar.sh
 #   bash instalar.sh
 # Pide las contraseñas y claves sin mostrarlas en pantalla y las guarda solo en deploy/aws/.env (permiso 600).
-# Se puede volver a ejecutar: actualiza el código y conserva el .env y los datos.
+# Se puede volver a ejecutar: actualiza el código y conserva el .env, los datos y la sesión de WhatsApp.
 set -euo pipefail
 
 REPO_URL="https://github.com/miltom123/RETEQUE-OS.git"
@@ -55,21 +55,21 @@ if [ ! -f "$ENV_FILE" ]; then
   : > "$ENV_FILE"
   read -rp "Dominio para la API [api.$DASHED.sslip.io]: " API_HOST; API_HOST=${API_HOST:-api.$DASHED.sslip.io}
   read -rp "Dominio para n8n [n8n.$DASHED.sslip.io]: " N8N_HOST; N8N_HOST=${N8N_HOST:-n8n.$DASHED.sslip.io}
+  read -rp "Dominio para el panel de WAHA [waha.$DASHED.sslip.io]: " WAHA_HOST; WAHA_HOST=${WAHA_HOST:-waha.$DASHED.sslip.io}
   {
     echo "API_HOST=$API_HOST"
     echo "N8N_HOST=$N8N_HOST"
+    echo "WAHA_HOST=$WAHA_HOST"
     echo "RTQ_N8N_TOKEN=$(random 24)"
     echo "RTQ_SECRET=$(random 32)"
     echo "N8N_ENCRYPTION_KEY=$(random 24)"
-    echo "META_WEBHOOK_VERIFY_TOKEN=$(random 16)"
+    echo "WAHA_API_KEY=$(random 24)"
+    echo "WAHA_HOOK_HMAC_KEY=$(random 32)"
+    echo "WAHA_DASHBOARD_USERNAME=admin"
   } >> "$ENV_FILE"
   ask_secret RTQ_ADMIN_PASSWORD "Contraseña para el usuario administrador del panel (8+)" 8
   ask_secret RTQ_CAJA_PASSWORD "Contraseña para el usuario caja (8+)" 8
-  echo "Meta (WhatsApp). Si aún no las tienes, deja vacío y luego usa configurar.sh."
-  ask_secret META_APP_SECRET "App Secret de la app de Meta" 0
-  ask_secret META_ACCESS_TOKEN "Token de acceso de Meta (temporal o permanente)" 0
-  read -rp "Phone number ID de WhatsApp (no es el número): " PHONE_ID
-  echo "META_PHONE_NUMBER_ID=$PHONE_ID" >> "$ENV_FILE"
+  ask_secret WAHA_DASHBOARD_PASSWORD "Contraseña para el panel de WAHA, donde se escanea el QR (8+)" 8
   read -rp "¿Usar Supabase como base de datos? (s/N): " USE_PG
   if [[ "${USE_PG,,}" == s* ]]; then
     echo "RTQ_STORAGE=postgres" >> "$ENV_FILE"
@@ -80,10 +80,20 @@ if [ ! -f "$ENV_FILE" ]; then
   chmod 600 "$ENV_FILE"
 else
   say "5/6 Se conserva la configuración existente ($ENV_FILE)"
+  # Una instalación anterior sin WAHA: se agregan solo las variables que faltan
+  if ! grep -q '^WAHA_API_KEY=' "$ENV_FILE"; then
+    echo "Faltan las variables de WAHA: se agregan."
+    DOMAIN=$(grep '^API_HOST=' "$ENV_FILE" | cut -d= -f2); SUFFIX=${DOMAIN#api.}
+    read -rp "Dominio para el panel de WAHA [waha.$SUFFIX]: " WAHA_HOST; WAHA_HOST=${WAHA_HOST:-waha.$SUFFIX}
+    { echo "WAHA_HOST=$WAHA_HOST"; echo "WAHA_API_KEY=$(random 24)"; echo "WAHA_HOOK_HMAC_KEY=$(random 32)"; echo "WAHA_DASHBOARD_USERNAME=admin"; } >> "$ENV_FILE"
+    ask_secret WAHA_DASHBOARD_PASSWORD "Contraseña para el panel de WAHA (8+)" 8
+  fi
 fi
 
 say "6/6 Levantando API, n8n y Caddy"
 cd "$DIR/deploy/aws"
+# WAHA_GROUP_CHAT_ID (grupo de motorizados, termina en @g.us) es opcional: se completa luego con configurar.sh
+grep -q '^WAHA_GROUP_CHAT_ID=' .env || echo 'WAHA_GROUP_CHAT_ID=' >> .env
 sudo docker compose --env-file .env up -d --build
 # Los flujos se importan desactivados; se activan en el editor de n8n
 sleep 8
@@ -91,17 +101,18 @@ for wf in /workflows/whatsapp-pedidos.workflow.json /workflows/despacho-motoriza
   sudo docker compose exec -T n8n n8n import:workflow --input="$wf" >/dev/null 2>&1 && echo "Flujo importado: $(basename "$wf")" || echo "Aviso: no se pudo importar $(basename "$wf") (se puede importar a mano en n8n)"
 done
 
+# La sesión de WhatsApp se crea solo si no existe y se avisa si falta escanear el QR
+bash ./waha-sesion.sh || true
 API_HOST=$(grep '^API_HOST=' .env | cut -d= -f2)
 N8N_HOST=$(grep '^N8N_HOST=' .env | cut -d= -f2)
-VERIFY=$(grep '^META_WEBHOOK_VERIFY_TOKEN=' .env | cut -d= -f2)
+WAHA_HOST=$(grep '^WAHA_HOST=' .env | cut -d= -f2)
 cat <<EOF
 
 Listo. En unos segundos Caddy obtiene los certificados HTTPS.
   API:            https://$API_HOST   (panel en https://$API_HOST/admin)
-  Webhook Meta:   https://$API_HOST/webhooks/whatsapp
-  Verify token:   $VERIFY   (cópialo en Meta → WhatsApp → Configuration → Webhook)
   Editor n8n:     https://$N8N_HOST   (crea el usuario dueño en la primera visita y activa los flujos)
+  WAHA:           https://$WAHA_HOST/dashboard   (aquí se escanea el QR del número de WhatsApp)
 
-Para cambiar una clave después (por ejemplo el token de Meta de la mañana):
-  bash $DIR/deploy/aws/configurar.sh META_ACCESS_TOKEN
+Estado de WhatsApp en cualquier momento:   bash $DIR/deploy/aws/waha-sesion.sh
+Para cambiar una clave después:            bash $DIR/deploy/aws/configurar.sh NOMBRE_DE_VARIABLE
 EOF

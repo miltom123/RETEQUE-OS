@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Cambia una variable de deploy/aws/.env sin mostrarla y reinicia la API.
-#   bash configurar.sh META_ACCESS_TOKEN
+# Cambia una variable de deploy/aws/.env sin mostrarla y vuelve a levantar los servicios.
+#   bash configurar.sh WAHA_DASHBOARD_PASSWORD
 set -euo pipefail
 cd "$(dirname "$0")"
 NAME="${1:-}"
@@ -11,5 +11,6 @@ umask 077
 grep -v "^$NAME=" .env > .env.tmp || true
 printf '%s=%s\n' "$NAME" "$VALUE" >> .env.tmp
 mv .env.tmp .env && chmod 600 .env
-sudo docker compose --env-file .env up -d api
-echo "$NAME actualizado y API reiniciada."
+# Docker solo recrea los servicios cuyo valor cambió
+sudo docker compose --env-file .env up -d
+echo "$NAME actualizado."

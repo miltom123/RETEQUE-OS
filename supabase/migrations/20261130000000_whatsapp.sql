@@ -1,5 +1,5 @@
--- Conversaciones y mensajes de WhatsApp (Cloud API de Meta + n8n).
--- Un mensaje recibido se guarda una sola vez por su wamid; los envíos llevan una clave de
+-- Conversaciones y mensajes de WhatsApp (WAHA + n8n).
+-- Un mensaje recibido se guarda una sola vez por su id; los envíos llevan una clave de
 -- idempotencia para que un reintento de n8n no mande dos veces el mismo mensaje.
 -- No aplicar remotamente sin autorización.
 
@@ -118,10 +118,14 @@ BEGIN
       SELECT jsonb_build_object('type', r.type, 'data', encode(r.data, 'base64')) INTO v_result
       FROM public.order_receipts r WHERE order_id = p_payload->>'orderId';
     WHEN 'wa.inbound' THEN
-      -- Meta reenvía avisos: el mismo wamid se guarda una sola vez
+      -- WAHA reintenta avisos: el mismo id de mensaje se guarda una sola vez
       INSERT INTO public.whatsapp_messages (id, direction, wa_id, kind, text, status, "createdAt")
-      VALUES (p_payload->>'wamid', 'in', p_payload->>'waId', p_payload->>'kind', p_payload->>'text', 'received', (p_payload->>'at')::timestamptz)
+      VALUES (p_payload->>'messageId', 'in', p_payload->>'waId', p_payload->>'kind', p_payload->>'text', 'received', (p_payload->>'at')::timestamptz)
       ON CONFLICT (id) DO NOTHING;
+      GET DIAGNOSTICS v_count = ROW_COUNT; v_result := to_jsonb(v_count > 0);
+    WHEN 'wa.inbound.forget' THEN
+      -- Si n8n no recibió el mensaje se olvida, para que la reentrega de WAHA se procese de nuevo
+      DELETE FROM public.whatsapp_messages WHERE id = p_payload->>'messageId' AND direction = 'in';
       GET DIAGNOSTICS v_count = ROW_COUNT; v_result := to_jsonb(v_count > 0);
     WHEN 'wa.conversation.get' THEN
       SELECT to_jsonb(c) INTO v_result FROM public.whatsapp_conversations c WHERE "waId" = p_payload->>'waId';
@@ -140,12 +144,12 @@ BEGIN
       SELECT to_jsonb(m) INTO v_result FROM public.whatsapp_messages m WHERE "idempotencyKey" = p_payload->>'idempotencyKey';
     WHEN 'wa.outbound.insert' THEN
       INSERT INTO public.whatsapp_messages (id, direction, wa_id, order_id, kind, text, status, "idempotencyKey", "createdAt")
-      VALUES (p_payload->>'wamid', 'out', p_payload->>'waId', p_payload->>'orderId', p_payload->>'kind', p_payload->>'text', 'sent',
+      VALUES (p_payload->>'messageId', 'out', p_payload->>'waId', p_payload->>'orderId', p_payload->>'kind', p_payload->>'text', 'sent',
         p_payload->>'idempotencyKey', (p_payload->>'at')::timestamptz)
       ON CONFLICT DO NOTHING;
       v_result := 'true'::jsonb;
     WHEN 'wa.status' THEN
-      UPDATE public.whatsapp_messages SET status = p_payload->>'status' WHERE id = p_payload->>'wamid';
+      UPDATE public.whatsapp_messages SET status = p_payload->>'status' WHERE id = p_payload->>'messageId';
       GET DIAGNOSTICS v_count = ROW_COUNT; v_result := to_jsonb(v_count > 0);
     ELSE RAISE EXCEPTION USING MESSAGE = 'Operación desconocida', ERRCODE = '22023';
   END CASE;
