@@ -38,7 +38,7 @@ Estado al 30 de noviembre de 2026. Sirve para retomar el trabajo desde otro equi
 Locales (almacenamiento JSON), todas pasan:
 
 ```bash
-for t in test-system test-backend test-access test-pricing test-web-orders test-reports test-requirements test-initial-staff test-migration test-mobile-frontend test-whatsapp-links test-whatsapp-carta test-ia-respaldo test-despacho test-capturas test-whatsapp test-ai test-waha-timestamp test-waha-internal-token test-storage test-static; do node tools/$t.js >/dev/null 2>&1 && echo "ok $t" || echo "FALLA $t"; done
+for t in test-system test-backend test-access test-pricing test-web-orders test-reports test-requirements test-initial-staff test-migration test-mobile-frontend test-whatsapp-links test-whatsapp-carta test-ia-respaldo test-despacho test-capturas test-whatsapp test-ai test-waha-timestamp test-waha-internal-token test-storage test-static test-whatsapp-pausa; do node tools/$t.js >/dev/null 2>&1 && echo "ok $t" || echo "FALLA $t"; done
 ```
 
 `test-updated-frontend` necesita la web compilada: `cd web && npm ci && npm run build`.

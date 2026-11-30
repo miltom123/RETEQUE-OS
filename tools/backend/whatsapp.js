@@ -30,6 +30,7 @@ const CODE_RE = /\bRTQ-[0-9A-F]{12}\b/i;
 const WA_ID_RE = /^\d{8,15}$/;
 const MEDIA_KINDS = ['image', 'video', 'audio', 'document', 'sticker'];
 const DIGITAL_RE = /yape|plin|transfer/i;
+const HANDOFF_MS = 30 * 60 * 1000;
 const MAGIC = [['image/jpeg', [0xff, 0xd8, 0xff]], ['image/png', [0x89, 0x50, 0x4e, 0x47]], ['image/webp', [0x52, 0x49, 0x46, 0x46]]];
 const sniffMime = buffer => (MAGIC.find(([, magic]) => magic.every((byte, i) => buffer[i] === byte)) || [])[0] || '';
 const plain = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -117,6 +118,11 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
   const n8nUrl = env.RTQ_N8N_WHATSAPP_URL || '';
   const serviceToken = env.RTQ_N8N_TOKEN || '';
   const nowIso = () => new Date(now()).toISOString();
+  // Atención humana: la pausa dura 30 minutos y vence sola, también tras reiniciar el servicio.
+  // shortcut: no hay columna propia para el vencimiento (pediría migrar Supabase); se cuenta desde lastInboundAt,
+  // que se fija al pausar y no se toca mientras dura. Si hace falta otra duración por caso, agregar esa columna.
+  const pausedUntil = conv => (conv && conv.handoff && conv.lastInboundAt ? Date.parse(conv.lastInboundAt) + HANDOFF_MS : 0);
+  const isPaused = conv => pausedUntil(conv) > now();
   const inFlight = new Set();
   let lastSessionStatus = null;
 
@@ -298,7 +304,12 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
       if (!message.waId) { logger.warn('[WHATSAPP] Mensaje con @lid sin celular conocido; se ignora.'); continue; }
       const isNew = await repos.whatsapp.recordInbound(message);
       if (!isNew) continue; // WAHA reintenta: cada mensaje se procesa una sola vez
-      const conversation = await repos.whatsapp.saveConversation(message.waId, { name: message.name || undefined, lastInboundAt: message.at });
+      // Con la pausa vigente no se mueve lastInboundAt (de ahí se cuenta el vencimiento): repetir el mensaje no la
+      // alarga. Al vencer, el primer mensaje nuevo la libera y vuelve a procesarse como cualquier otro.
+      const previous = await repos.whatsapp.getConversation(message.waId);
+      const paused = isPaused(previous);
+      const conversation = await repos.whatsapp.saveConversation(message.waId, paused ? { name: message.name || undefined }
+        : { name: message.name || undefined, lastInboundAt: message.at, handoff: previous && previous.handoff ? false : undefined });
       let receipt = null;
       if (message.kind === 'image') {
         receipt = await processReceipt(message, conversation).catch(error => { logger.warn(`[WHATSAPP] No se pudo procesar una imagen: ${error.message}`); return { state: 'error' }; });
@@ -311,7 +322,7 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
         kind: message.kind,
         text: message.text,
         orderCode: findOrderCode(message.text),
-        handoff: Boolean(conversation.handoff),
+        handoff: paused,
         activeOrderId: (receipt && receipt.orderId) || conversation.orderId || null,
         ...(receipt ? { receipt } : {}),
       });
@@ -369,7 +380,8 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
     return {
       waId: String(waId),
       known: Boolean(conversation),
-      handoff: Boolean(conversation && conversation.handoff),
+      handoff: isPaused(conversation),
+      handoffUntil: isPaused(conversation) ? new Date(pausedUntil(conversation)).toISOString() : null,
       order: order ? { id: order.id, status: order.status, total: order.total, payMethod: order.payMethod, payVerified: Boolean(order.payVerified), mode: order.mode } : null,
     };
   }
@@ -377,8 +389,9 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
   async function setHandoff(waId, active) {
     if (!WA_ID_RE.test(String(waId || ''))) throw new WhatsAppError('Número de WhatsApp inválido.');
     if (typeof active !== 'boolean') throw new WhatsAppError('Indica active: true o false.');
-    const conversation = await repos.whatsapp.saveConversation(String(waId), { handoff: active });
-    return { ok: true, handoff: Boolean(conversation.handoff) };
+    // Pausar fija desde cuándo se cuentan los 30 minutos; liberar solo quita la marca
+    const conversation = await repos.whatsapp.saveConversation(String(waId), active ? { handoff: true, lastInboundAt: nowIso() } : { handoff: false });
+    return { ok: true, handoff: isPaused(conversation), handoffUntil: isPaused(conversation) ? new Date(pausedUntil(conversation)).toISOString() : null };
   }
 
   /** Estado de la sesión de WAHA (WORKING, SCAN_QR_CODE, STOPPED, FAILED…). No devuelve claves. */
@@ -478,7 +491,7 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
       mode: order.mode,
       waId,
       firstName: String(order.customer || '').split(/\s+/)[0] || '',
-      handoff: Boolean(conversation && conversation.handoff),
+      handoff: isPaused(conversation),
     });
   }
 
@@ -486,7 +499,7 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
     const storeConfig = (await repos.config.get()) || {};
     return storeConfig.yape ? { numero: storeConfig.yape.number, titular: storeConfig.yape.holder } : null;
   };
-  const agent = createAgent({ ai, repos, logger, now, allow, confirmOrder, setHandoff, orderPaymentInfo });
+  const agent = createAgent({ ai, repos, logger, now, allow, confirmOrder, setHandoff, orderPaymentInfo, isPaused, storeUrl: String(env.RTQ_PUBLIC_URL || '').replace(/\/$/, '') });
 
   /** Un mensaje del cliente: devuelve { reply, handoff } ya redactado por la IA (o texto fijo si no puede). */
   async function converse(event) {

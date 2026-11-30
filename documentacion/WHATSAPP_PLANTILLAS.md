@@ -6,10 +6,10 @@ El código está en `tools/backend/agent.js` (plantillas de conversación), `too
 
 ## Orden en que se decide cada mensaje
 
-1. Una persona atiende la conversación → el bot no responde.
+1. Atención humana vigente (hasta 30 minutos desde que se registró) → el bot no responde. Al vencer, el siguiente mensaje se procesa solo.
 2. Conversación pausada por temas ajenos (3 seguidas) → no responde durante 30 minutos.
 3. Audio, sticker o video → aviso fijo.
-4. Pide una persona o hace un reclamo → atención humana.
+4. Pide explícitamente una persona ("asesor", "quiero hablar con una persona", "quiero poner un reclamo") → atención humana. Los demás casos (un reclamo dicho con otras palabras, "¿puedo hablar con alguien?") los decide la IA por contexto; preguntar cómo contactar a un asesor o tener una duda no pausa.
 5. Pide la carta (sin código ni captura) → carta.
 6. Trae un código RTQ-… → confirmación; trae una imagen → comprobante.
 7. El resto lo contesta DeepSeek con herramientas. Si DeepSeek falla, plantilla de respaldo.
@@ -27,12 +27,25 @@ El código está en `tools/backend/agent.js` (plantillas de conversación), `too
 | Comprobante sin pedido | Imagen sin código y sin pedido identificable | Ninguno | Pide hacer el pedido en la web y enviar el código con la captura | No |
 | Comprobante en pedido cerrado, en efectivo o ya verificado | Imagen para un pedido que no la necesita | Código y forma de pago | Explica por qué no hace falta | No |
 | Pago pendiente | La respuesta de la IA afirma que un pago está aprobado o verificado y caja aún no lo verificó | Estado de verificación del pedido | "Tu captura queda pendiente de revisión: caja verifica el pago…" | No |
-| Monto no verificado | La IA da un monto que no devolvió ninguna herramienta, dos veces | Ninguno | "Para darte el precio exacto te paso con una persona…" | Sí |
+| Monto no verificado | La IA da un monto que no devolvió ninguna herramienta, dos veces | Ninguno | "No pude confirmar ese precio exacto. Lo encuentras en la carta y en la web; si prefieres que lo revise una persona, escribe *asesor*." | Ofrece la opción (no pausa) |
+| Dato no disponible | La IA dice que pasó la consulta al equipo o que "en breve te responden" sin haber registrado la derivación, dos veces | Ninguno | "No tengo ese dato confirmado. Si quieres que el equipo lo revise, escribe *asesor*. También puedo ayudarte con la carta o las promociones." | Ofrece la opción (no pausa) |
+| Gluten y alérgenos | La IA afirma que algo es apto, que contiene o no contiene gluten, o que sirve para celíacos (la carta no trae ese dato), dos veces | Ninguno | "No tengo confirmado si nuestros productos contienen gluten u otros alérgenos. Si quieres que el equipo revise los ingredientes, escribe *asesor*…" | Ofrece la opción (no pausa) |
 | Fuera de tema | La IA marca el mensaje como ajeno al negocio | Ninguno | Una frase que vuelve a la carta, los pedidos y los pagos; a la tercera seguida, pausa de 30 minutos | No |
-| Atención humana | "asesor", "humano", "reclamo", "quiero hablar con una persona" | Ninguno | "Te comunicamos con una persona del equipo…"; el bot calla hasta que una persona libere la conversación | Sí |
+| Atención humana | El cliente pide hablar con una persona o presenta un reclamo claro | Ninguno | "Dejé registrada tu solicitud para que una persona del equipo pueda revisar esta conversación." Se dice una sola vez; el bot calla 30 minutos en ese chat y después vuelve a responder solo | Sí |
 | Límite de uso | Más de 40 turnos por hora desde un número | Ninguno | Un aviso único y ofrece "asesor" | Ofrece la opción |
 | Formato no soportado | Audio, sticker o video | Ninguno | "Por ahora solo puedo leer mensajes de texto y capturas de pago…" | No |
 | Respaldo (IA caída) | Clave inválida, límite de DeepSeek, timeout o error | Lo mismo que la plantilla que aplique | La confirmación o el comprobante si los hubo; si no, Ayuda o "tu pedido RTQ-… está registrado" | Ofrece la opción |
+
+## Dudas sin respuesta, recomendaciones y atención humana
+
+- **Que falte un dato no pausa la conversación.** El bot dice que no lo tiene confirmado, ofrece escribir "asesor" y sigue respondiendo lo demás. Si el cliente pregunta dos cosas, responde la que sí puede verificar.
+- **Ingredientes y alérgenos.** Solo dice lo que trae la descripción del producto en la carta. La carta no guarda gluten, alérgenos ni contaminación cruzada, así que nunca presenta un producto como apto.
+- **Recomendaciones.** Consulta la carta y recomienda una o dos opciones disponibles, con lo que incluyen, su precio y por qué encajan. Usa lo que el cliente ya dijo (cuántos son, presupuesto). Con presupuesto, la búsqueda devuelve solo lo disponible que entra; si nada entra, devuelve la alternativa más cercana con su precio real. El único enlace que puede escribir es el de la web para pedir (`RTQ_PUBLIC_URL`).
+- **Pausa de 30 minutos.** Se guarda en la conversación: vence sola, sobrevive a reinicios y no se alarga si el cliente repite el mensaje o WAHA reentrega el evento. Durante la pausa n8n no pide respuesta para ese chat; los demás siguen igual. No hay columna propia para el vencimiento: se cuenta desde `lastInboundAt`, que se fija al pausar y no se toca mientras dura.
+- **Pausas anteriores a este cambio.** Las que quedaron sin vencimiento (por ejemplo, por una consulta sin respuesta) se dan por vencidas a los 30 minutos de su último mensaje: el siguiente mensaje del cliente las libera y se responde normalmente.
+- **Límite conocido.** Durante la pausa tampoco se confirma un código RTQ-… por WhatsApp (la captura sí se guarda para caja); lo atiende la persona o se procesa al vencer.
+
+Pruebas: `node tools/test-whatsapp-pausa.js` (reloj simulado).
 
 Las decisiones (confirmar el pedido, guardar la captura, pasar a "Nuevos") las hace el código antes de redactar: aunque DeepSeek falle, el pedido sigue su flujo. Ninguna plantilla ni la IA verifica pagos: solo caja.
 
@@ -42,7 +55,7 @@ Las decisiones (confirmar el pedido, guardar la captura, pasar a "Nuevos") las h
 - El texto del cliente como dato (`mensaje_del_cliente`), hasta 500 caracteres, y los últimos 8 mensajes de la conversación.
 - Para el saludo: si es el primer mensaje de la conversación (`primer_mensaje`) y el nombre de pila del cliente (`nombre_cliente`, tomado del pedido o del perfil de WhatsApp, solo si son letras). Con eso el bot da la bienvenida una sola vez y con tono cálido.
 - Lo que el sistema hizo con el mensaje (`eventos_del_sistema`): código, total y forma de pago.
-- Los resultados de las herramientas: carta (hasta 6 productos), estado y productos del pedido, cotizaciones.
+- Los resultados de las herramientas: carta (hasta 6 productos con su descripción, más nombre y precio de hasta 26 coincidencias), estado y productos del pedido, cotizaciones.
 - No se envían el celular, el apellido, la dirección de entrega ni la ubicación del cliente.
 - Las capturas se envían a DeepSeek para leer monto, destinatario y número de operación.
 

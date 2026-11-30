@@ -107,7 +107,7 @@ async function run() {
   assert.ok(valid.body.reply.includes(`*${productos[0].nombre}*`) && !valid.body.reply.includes('**'), 'La negrita sale con un solo asterisco, como la usa WhatsApp');
   const system = ai.received[0].body.messages[0].content;
   assert.match(system, /ACLARAR/, 'Las reglas piden aclarar las consultas ambiguas');
-  assert.match(system, /RECOMENDAR: antes de nombrar.*buscar_carta/, 'Las reglas exigen consultar la carta antes de recomendar un producto');
+  assert.match(system, /RECOMENDAR: cuando pidan una recomendación.*buscar_carta/, 'Las reglas exigen consultar la carta antes de recomendar un producto');
   assert.equal(ai.received[0].body.thinking.type, 'disabled', 'Sin modo thinking: gasta menos');
   const busqueda = JSON.parse(toolMsg.body.messages[toolMsg.body.messages.length - 1].content);
   assert.ok(busqueda.precios.length === Math.min(26, busqueda.coincidencias) && busqueda.precios.every((p, i, all) => p.nombre && (!i || all[i - 1].precio <= p.precio)), 'El modelo recibe todas las coincidencias ordenadas de menor a mayor precio, no solo las 6 detalladas');

@@ -283,8 +283,8 @@ async function run() {
   const h2 = stranger();
   script.push(completion('Cuestan S/ 99.00'), completion('Perdón, son S/ 98.00'));
   const guarded = await say(h2, 'precio de los tequeños de queso');
-  assert.equal(guarded.body.source, 'guard'); assert.equal(guarded.body.handoff, true); assert.match(guarded.body.reply, /te paso con una persona/);
-  assert.equal((await app.repos.whatsapp.getConversation(h2.waId)).handoff, true, 'Si insiste en inventar, pasa a una persona');
+  assert.equal(guarded.body.source, 'guard'); assert.equal(guarded.body.handoff, false); assert.match(guarded.body.reply, /No pude confirmar ese precio exacto.*asesor/);
+  assert.notEqual(((await app.repos.whatsapp.getConversation(h2.waId)) || {}).handoff, true, 'Si insiste en inventar sale el texto fijo, sin pausar la conversación');
 
   // 13. Fuera de tema: respuesta corta, y a la tercera seguida se pausa; hablar del negocio reinicia la cuenta
   const o1 = stranger();
@@ -348,7 +348,7 @@ async function run() {
   const p = stranger();
   const used2 = chatCalls().length;
   const human = await say(p, 'quiero hablar con un asesor');
-  assert.equal(human.body.handoff, true); assert.match(human.body.reply, /Te comunicamos con una persona/); assert.equal(chatCalls().length, used2, 'Pedir una persona no gasta la IA');
+  assert.equal(human.body.handoff, true); assert.match(human.body.reply, /Dejé registrada tu solicitud/); assert.equal(chatCalls().length, used2, 'Pedir una persona no gasta la IA');
   assert.deepEqual([(await say(p, 'hola?')).body.reply, (await internal('/api/internal/whatsapp/context/' + p.waId)).body.handoff], [null, true], 'Con una persona atendiendo el bot calla');
   const q = stranger();
   const audio = await say(q, '', { kind: 'audio' });
