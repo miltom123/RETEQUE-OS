@@ -1,0 +1,66 @@
+# RETEQUE-OS en una VPS: API + n8n + Caddy (HTTPS automático con Let's Encrypt).
+# Uso: deploy/aws/instalar.sh (crea .env y levanta todo). Los secretos viven solo en deploy/aws/.env.
+name: reteque-os
+
+services:
+  api:
+    build:
+      context: ../..
+      dockerfile: deploy/aws/Dockerfile.api
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # n8n se llama por la red interna de Docker, sin salir a Internet
+      RTQ_N8N_WHATSAPP_URL: http://n8n:5678/webhook/rtq-whatsapp
+      RTQ_N8N_WEBHOOK_URL: http://n8n:5678/webhook/rtq-despacho
+      RTQ_PUBLIC_URL: https://${API_HOST}
+    volumes:
+      - api-data:/app/data
+    mem_limit: 512m
+
+  n8n:
+    image: ${N8N_IMAGE:-docker.n8n.io/n8nio/n8n:latest}
+    restart: unless-stopped
+    environment:
+      N8N_HOST: ${N8N_HOST}
+      N8N_PROTOCOL: https
+      N8N_PORT: 5678
+      WEBHOOK_URL: https://${N8N_HOST}/
+      N8N_PROXY_HOPS: 1
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
+      GENERIC_TIMEZONE: America/Lima
+      TZ: America/Lima
+      # Los flujos leen la dirección de la API y el token con $env
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      RTQ_API_URL: http://api:3000
+      RTQ_N8N_TOKEN: ${RTQ_N8N_TOKEN}
+      WHATSAPP_TEMPLATE_ESTADO: ${WHATSAPP_TEMPLATE_ESTADO:-rtq_estado_pedido}
+    volumes:
+      - n8n-data:/home/node/.n8n
+      - ../../automation/n8n:/workflows:ro
+    mem_limit: 900m
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      API_HOST: ${API_HOST}
+      N8N_HOST: ${N8N_HOST}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - api
+      - n8n
+
+volumes:
+  api-data:
+  n8n-data:
+  caddy-data:
+  caddy-config:
