@@ -55,6 +55,11 @@ function paymentLine(order) {
   return `Cobrar ${money(order.total)} (${order.payMethod || 'Efectivo'})`;
 }
 
+// Pedido de prueba: lleva «PRUEBA NO DESPACHAR» (con o sin raya) en el nombre o en la nota. El aviso al grupo no trae datos del
+// cliente, así que sin esta marca un motorizado lo vería igual que uno real y podría tomarlo.
+const TEST_MARK = 'PRUEBA — NO DESPACHAR';
+const testPrefix = order => (/PRUEBA\s*[—–-]?\s*NO DESPACHAR/i.test(`${order.customer || ''} ${order.notes || ''}`) ? `🧪 ${TEST_MARK}. ` : '');
+
 // Mensaje para el grupo: solo código, productos y cobro (RNF-03)
 function offerPayload(order, { takeUrl, statusUrl, config }) {
   return {
@@ -67,7 +72,7 @@ function offerPayload(order, { takeUrl, statusUrl, config }) {
     statusUrl,
     alertAfterMinutes: alertMinutes(config),
     operatorPhone: String(config.operatorPhone || config.whatsappInternational || '').replace(/\D/g, ''),
-    text: `🛵 Pedido ${order.id} listo para despacho (${paymentLine(order)}). ¿Quién lo toma? ${takeUrl}`,
+    text: `${testPrefix(order)}🛵 Pedido ${order.id} listo para despacho (${paymentLine(order)}). ¿Quién lo toma? ${takeUrl}`,
   };
 }
 
@@ -85,7 +90,7 @@ function assignedPayload(order, driver) {
     payment: paymentLine(order),
     total: order.total,
     text: [
-      `🛵 RETEQUEÑOS — COMANDA ${order.id}`,
+      `${testPrefix(order)}🛵 RETEQUEÑOS — COMANDA ${order.id}`,
       lines,
       order.notes ? `Nota: ${order.notes}` : '',
       `Cliente: ${order.customer} · ${order.phone}`,

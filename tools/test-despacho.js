@@ -65,9 +65,9 @@ async function startApp(env) {
   const admin = { Cookie: res.headers.get('set-cookie').split(';')[0] };
   let n = 0;
   // Pedido de delivery en efectivo ya en cocina, listo para despachar
-  const kitchenOrder = async () => {
+  const kitchenOrder = async (customer = 'Lucía Despacho') => {
     n += 1;
-    const created = await call('/api/caja/pedidos', { method: 'POST', headers: admin, body: { customer: 'Lucía Despacho', phone: '9' + String(Date.now()).slice(-6) + String(n).padStart(2, '0'), mode: 'delivery', payMethod: 'Efectivo', address: 'Av. Bolognesi 450', deliveryFee: 5, items: [{ productId: 'clasicos', qty: 1 }] } });
+    const created = await call('/api/caja/pedidos', { method: 'POST', headers: admin, body: { customer, phone: '9' + String(Date.now()).slice(-6) + String(n).padStart(2, '0'), mode: 'delivery', payMethod: 'Efectivo', address: 'Av. Bolognesi 450', deliveryFee: 5, items: [{ productId: 'clasicos', qty: 1 }] } });
     assert.equal(created.status, 201, JSON.stringify(created.body));
     const id = created.body.order.id;
     assert.equal((await call('/api/pedidos/' + id, { method: 'PATCH', headers: admin, body: { status: 'kitchen' } })).status, 200);
@@ -93,6 +93,12 @@ async function run() {
   assert.equal(waha.state.group.length, 1);
   assert.ok(!waha.state.group[0].includes('Lucía') && !waha.state.group[0].includes('Bolognesi'), 'El aviso al grupo no lleva datos del cliente');
   assert.match(view(o).badge, /Ofrecido al grupo/);
+  assert.ok(!waha.state.group[0].includes('PRUEBA'), 'Un pedido real no lleva la marca de prueba');
+  // Un pedido de prueba sale marcado en el grupo: nadie debe tomarlo ni despacharlo
+  const prueba = await t.kitchenOrder('PRUEBA NO DESPACHAR');
+  assert.equal((await t.dispatch(prueba)).status, 200);
+  assert.ok(waha.state.group[1].startsWith('🧪 PRUEBA — NO DESPACHAR. 🛵 Pedido ' + prueba), 'El aviso de un pedido de prueba lo dice al inicio');
+  waha.state.group.pop(); waha.state.attempts -= 1; // el resto de la suite cuenta los avisos desde el primero
 
   // 2. Rechazo de WAHA: error de notificación, el pedido sigue en cocina
   waha.state.mode = 'reject';
