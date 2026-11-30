@@ -270,7 +270,8 @@ function createAgent({ ai, repos, logger = console, now = Date.now, allow, confi
         }
         continue;
       }
-      let reply = stripLinks(cleanText(content, 900));
+      // WhatsApp marca la negrita con un solo asterisco: el «**texto**» del modelo saldría con asteriscos sueltos
+      let reply = stripLinks(cleanText(content, 900)).replace(/\*{2,}/g, '*');
       if (!reply) throw new AiError('La IA no respondió.', 'empty');
       const wrong = amountsIn(reply).filter(a => ![...allowed].some(x => Math.abs(x - a) < 0.005));
       if (wrong.length) {

@@ -58,7 +58,7 @@ async function run() {
       if (!tool) return [200, toolCall('buscar_carta', { consulta: 'queso' })];
       const result = JSON.parse(entry.body.messages[entry.body.messages.length - 1].content);
       const p = result.productos[0];
-      return [200, completion(`El ${p.nombre} está a S/ ${Number(p.precio).toFixed(2)}. ¿Cuántos quieres?`)];
+      return [200, completion(`El **${p.nombre}** está a S/ ${Number(p.precio).toFixed(2)}. ¿Cuántos quieres?`)];
     }
     if (mode === 'offtopic') return tool ? [200, completion('Solo puedo ayudarte con la carta, los pedidos y los pagos de Retequeños. ¿Te muestro la carta?')] : [200, toolCall('fuera_de_tema')];
     if (mode === 'claim') return [200, completion('¡Listo! Tu pago por Yape está aprobado y tu pedido ya pasa a cocina.')];
@@ -103,6 +103,7 @@ async function run() {
   const toolMsg = ai.received.filter(e => !isVision(e.body) && lastRole(e.body) === 'tool').pop();
   const productos = JSON.parse(toolMsg.body.messages[toolMsg.body.messages.length - 1].content).productos;
   assert.ok(valid.body.reply.includes(`S/ ${Number(productos[0].precio).toFixed(2)}`), 'El precio sale de buscar_carta');
+  assert.ok(valid.body.reply.includes(`*${productos[0].nombre}*`) && !valid.body.reply.includes('**'), 'La negrita sale con un solo asterisco, como la usa WhatsApp');
   const system = ai.received[0].body.messages[0].content;
   assert.match(system, /ACLARAR/, 'Las reglas piden aclarar las consultas ambiguas');
   assert.match(system, /RECOMENDAR: antes de nombrar.*buscar_carta/, 'Las reglas exigen consultar la carta antes de recomendar un producto');
