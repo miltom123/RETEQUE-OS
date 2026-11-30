@@ -1,7 +1,7 @@
 /**
  * Cuentas de cliente de la app (RFI-01) y sus direcciones de entrega (RFI-06).
  * Archivo JSON con escritura atómica, igual que el resto de data/. Contraseñas con scrypt.
- * Con RTQ_STORAGE=postgres también se usa este archivo: todavía no hay tabla de clientes.
+ * Con RTQ_STORAGE=postgres se usa la tabla customers (postgres.repositories.js) con las mismas reglas.
  */
 const fs = require('fs');
 const path = require('path');
@@ -110,4 +110,4 @@ class CustomersRepository {
   }
 }
 
-module.exports = { CustomersRepository, CustomerError, normalizeAddresses, MAX_ADDRESSES };
+module.exports = { CustomersRepository, CustomerError, normalizeAddresses, validateProfile, publicCustomer, hashPassword, EMAIL_RE, MAX_ADDRESSES };

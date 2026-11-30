@@ -30,10 +30,13 @@ async function startN8n({ fail = false } = {}) {
   return { events, url: `http://127.0.0.1:${server.address().port}/webhook/rtq` };
 }
 
+// Con RTQ_STORAGE=postgres (test-postgres.js) la suite corre contra la base real
+const STORAGE = process.env.RTQ_STORAGE === 'postgres' ? 'postgres' : 'json';
+
 async function startApp(env = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rtq-req-test-'));
   for (const name of ['catalog.db.json', 'store.config.json']) fs.copyFileSync(path.join(root, 'data', name), path.join(dataDir, name));
-  const app = createApp({ dataDir, logger: silent, storage: 'json', env: { RTQ_N8N_TOKEN: 'secreto-n8n', RTQ_PUBLIC_URL: 'https://api.ejemplo.pe', ...env } });
+  const app = createApp({ dataDir, logger: silent, storage: STORAGE, env: { RTQ_N8N_TOKEN: 'secreto-n8n', RTQ_PUBLIC_URL: 'https://api.ejemplo.pe', ...env } });
   await new Promise(r => app.server.listen(0, '127.0.0.1', r));
   cleanup.push(() => app.server.close(), () => fs.rmSync(dataDir, { recursive: true, force: true }));
   const base = `http://127.0.0.1:${app.server.address().port}`;
@@ -79,7 +82,8 @@ async function run() {
   const me = { 'x-customer-token': session.body.token };
   assert.equal((await t.call('/api/customers/me', { headers: me })).body.customer.name, 'Lucía Prueba');
   assert.equal((await t.call('/api/customers/me', { headers: { 'x-customer-token': session.body.token.slice(0, -2) + '00' } })).status, 401, 'Token alterado');
-  assert.ok(fs.existsSync(path.join(t.dataDir, 'customers.db.json')), 'Las cuentas persisten en disco');
+  const restarted = createApp({ dataDir: t.dataDir, logger: silent, storage: STORAGE });
+  assert.ok(await restarted.repos.customers.authenticate('lucia@correo.pe', 'clave123'), 'Las cuentas persisten tras reiniciar');
 
   // RFI-06: direcciones con ubicación en el mapa
   const saved = await t.call('/api/customers/me', { method: 'PATCH', headers: me, body: { addresses: [{ label: 'Casa', address: 'Calle <b>Zela</b> 123', reference: 'Portón negro', lat: -18.0146, lng: -70.2536 }] } });
@@ -180,8 +184,8 @@ async function run() {
   await down.call('/api/drivers', { method: 'PUT', headers: downAdmin, body: { drivers: [{ id: 'mot_1', name: 'Pepe Moto', phone: '933111222' }] } });
   const manual = await down.call(`/api/pedidos/${id}/dispatch`, { method: 'POST', headers: downAdmin, body: { driverId: 'mot_1', manual: true } });
   assert.equal(manual.body.order.dispatch.status, 'manual'); assert.equal(manual.body.order.dispatch.driverName, 'Pepe Moto');
-  const reloaded = createApp({ dataDir: down.dataDir, logger: silent, storage: 'json' });
-  assert.equal(reloaded.repos.orders.getById(id).dispatch.status, 'manual', 'El despacho manual persiste tras reiniciar');
+  const reloaded = createApp({ dataDir: down.dataDir, logger: silent, storage: STORAGE });
+  assert.equal((await reloaded.repos.orders.getById(id)).dispatch.status, 'manual', 'El despacho manual persiste tras reiniciar');
 
   // RNF-02: el panel no puede fijar precios de productos del catálogo
   const panel = await t.call('/api/pedidos', { method: 'POST', headers: admin, body: { customer: 'Panel', items: [{ productId: 'clasicos', name: 'X', qty: 2, price: 0.01 }], total: 0.01 } });

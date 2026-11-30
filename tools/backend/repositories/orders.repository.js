@@ -298,4 +298,4 @@ function normalizeOrder(order) {
 
 }
 
-module.exports = { OrderRepository, SEED_ORDERS, normalizeOrder, normalizeDispatch };
+module.exports = { OrderRepository, SEED_ORDERS, normalizeOrder, normalizeDispatch, normalizeReceipt };

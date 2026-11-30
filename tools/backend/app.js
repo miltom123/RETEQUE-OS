@@ -30,6 +30,7 @@ const { handleCustomers } = require('./routes/customers.routes');
 const { handleReceipts } = require('./routes/receipts.routes');
 const { handleDispatch } = require('./routes/dispatch.routes');
 const { CustomersRepository } = require('./repositories/customers.repository');
+const { ReceiptsRepository } = require('./repositories/receipts.repository');
 const { createCustomerAuth, loadSecret } = require('./customer-auth');
 const { createDispatcher } = require('./dispatch');
 const { serveStatic } = require('./routes/static.routes');
@@ -69,11 +70,13 @@ function createApp(options = {}) {
     const config = new ConfigRepository(paths.configFile, logger);
     const catalog = new CatalogRepository(paths.catalogFile, logger);
     const orders = new OrderRepository(paths.ordersFile, logger);
-    repos = { users, config, catalog, orders };
+    const customers = new CustomersRepository(paths.dataDir);
+    const receipts = new ReceiptsRepository(paths.dataDir);
+    repos = { users, config, catalog, orders, customers, receipts };
   }
 
-  // Clientes en archivo JSON también con PostgreSQL (todavía no hay tabla de clientes)
-  repos.customers = options.customersRepo || new CustomersRepository(paths.dataDir);
+  // Clientes y constancias van al mismo almacenamiento que los pedidos (archivos o PostgreSQL)
+  if (options.customersRepo) repos.customers = options.customersRepo;
 
   const auth = createAuth({
     usersRepo: repos.users,

@@ -1,21 +1,33 @@
 const crypto = require('crypto');
 const { SupabaseRpc } = require('./supabase-rpc');
-const { normalizeOrder } = require('./orders.repository');
+const { normalizeOrder, normalizeReceipt, normalizeDispatch } = require('./orders.repository');
+const { CustomerError, normalizeAddresses, validateProfile, publicCustomer, hashPassword, EMAIL_RE } = require('./customers.repository');
 const { normalizeProduct } = require('./catalog.repository');
 const { cleanId } = require('../sanitize');
 const { ORDER_STATUSES } = require('../order-status');
 const { publicUser } = require('../../users.repository');
 const { staffChanges } = require('../staff-rules');
 
+// PostgreSQL devuelve las fechas con la zona del servidor (2026-11-29T20:58:30-05:00);
+// el resto del sistema y el JSON usan el formato estándar con Z
+function isoDates(order) {
+  if (!order || typeof order !== 'object') return order;
+  for (const key of ['createdAt', 'scheduledFor']) {
+    if (order[key] && Number.isFinite(Date.parse(order[key]))) order[key] = new Date(order[key]).toISOString();
+  }
+  return order;
+}
+
 // Mismos métodos públicos de los repositorios JSON; en PostgreSQL devuelven promesas.
 class OrderRepository {
   constructor(db) { this.db = db; }
-  getAll() { return this.db.operation('orders.list'); }
-  getById(id) { return this.db.operation('orders.find', { id }); }
-  insert(order) { return this.db.operation('orders.insert', { order: normalizeOrder(order) }); }
+  async getAll() { return (await this.db.operation('orders.list')).map(isoDates); }
+  async getById(id) { return isoDates(await this.db.operation('orders.find', { id })); }
+  async insert(order) { return isoDates(await this.db.operation('orders.insert', { order: normalizeOrder(order) })); }
   updateStatus(id, status) {
     if (!ORDER_STATUSES.includes(status)) return Promise.resolve(null);
-    const patch = { status };
+    // Hora de cada cambio, igual que en JSON: el KDS y el seguimiento del cliente la usan
+    const patch = { status, statusAt: { [status]: new Date().toISOString() } };
     if (status === 'cancelled') patch.time = 'Cancelado';
     if (status === 'kitchen') Object.assign(patch, { time: 'En cocina hace 1 min', elapsedMinutes: 1 });
     if (status === 'delivery') Object.assign(patch, { time: 'Salió hace 1 min', elapsedMinutes: 1 });
@@ -23,12 +35,74 @@ class OrderRepository {
       const now = new Date();
       patch.time = `Entregado a las ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     }
-    return this.db.operation('orders.patch', { id, patch });
+    return this.db.operation('orders.patch', { id, patch }).then(isoDates);
   }
-  verifyPayment(id) { return this.db.operation('orders.patch', { id, patch: { payVerified: true } }); }
-  // shortcut: el esquema SQL aún no tiene columnas para constancia ni despacho; con PostgreSQL esos
-  // datos no se guardan (el pedido sigue igual). Agregar una migración con una columna jsonb al usarlo.
-  patch(id) { return this.getById(id); }
+  verifyPayment(id) { return this.db.operation('orders.patch', { id, patch: { payVerified: true } }).then(isoDates); }
+  // Cambios parciales que no son de estado: constancia de pago y despacho al motorizado
+  patch(id, fields) {
+    const patch = {};
+    if ('receipt' in fields) patch.receipt = normalizeReceipt(fields.receipt);
+    if ('dispatch' in fields) patch.dispatch = normalizeDispatch(fields.dispatch);
+    return this.db.operation('orders.patch', { id, patch }).then(isoDates);
+  }
+}
+
+// Cuentas de cliente con las mismas reglas que el archivo JSON (customers.repository.js)
+class CustomersRepository {
+  constructor(db) { this.db = db; }
+  async find(id) {
+    const c = await this.db.operation('customers.find', { id: String(id || '') });
+    return c ? publicCustomer(c) : null;
+  }
+  async register({ email, password, name, phone }) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!EMAIL_RE.test(cleanEmail) || cleanEmail.length > 120) throw new CustomerError('Escribe un correo electrónico válido.');
+    if (typeof password !== 'string' || password.length < 6 || password.length > 128) throw new CustomerError('La contraseña debe tener entre 6 y 128 caracteres.');
+    const profile = validateProfile({ name, phone });
+    if (await this.db.operation('customers.byEmail', { email: cleanEmail })) throw new CustomerError('Ya existe una cuenta con ese correo. Inicia sesión.');
+    const salt = crypto.randomBytes(16).toString('hex');
+    const customer = {
+      id: 'cli_' + crypto.randomBytes(8).toString('hex'),
+      email: cleanEmail, ...profile, addresses: [],
+      salt, passwordHash: hashPassword(password, salt), createdAt: new Date().toISOString(),
+    };
+    try {
+      return publicCustomer(await this.db.operation('customers.insert', { customer }));
+    } catch (error) {
+      // Dos registros simultáneos con el mismo correo: la base rechaza el segundo
+      if (error.code === '23505') throw new CustomerError('Ya existe una cuenta con ese correo. Inicia sesión.');
+      throw error;
+    }
+  }
+  async authenticate(email, password) {
+    const c = await this.db.operation('customers.byEmail', { email: String(email || '').trim().toLowerCase() });
+    // Se calcula el hash aunque no exista la cuenta para no revelar qué correos están registrados
+    const salt = c ? c.salt : '00000000000000000000000000000000';
+    const candidate = Buffer.from(hashPassword(typeof password === 'string' ? password : '', salt), 'hex');
+    if (!c) return null;
+    const stored = Buffer.from(c.passwordHash, 'hex');
+    return candidate.length === stored.length && crypto.timingSafeEqual(candidate, stored) ? publicCustomer(c) : null;
+  }
+  async update(id, fields) {
+    const current = await this.db.operation('customers.find', { id: String(id || '') });
+    if (!current) throw new CustomerError('La cuenta ya no existe.');
+    const patch = {};
+    if ('name' in fields || 'phone' in fields) Object.assign(patch, validateProfile({ name: fields.name ?? current.name, phone: fields.phone ?? current.phone }));
+    if ('addresses' in fields) patch.addresses = normalizeAddresses(fields.addresses);
+    return publicCustomer(await this.db.operation('customers.update', { id: current.id, patch }));
+  }
+}
+
+// Fotos de constancias en la tabla order_receipts (en JSON siguen en data/receipts)
+class ReceiptsRepository {
+  constructor(db) { this.db = db; }
+  async save(orderId, type, buffer) {
+    await this.db.operation('receipts.save', { orderId, type, data: buffer.toString('base64'), uploadedAt: new Date().toISOString() });
+  }
+  async get(orderId) {
+    const row = await this.db.operation('receipts.get', { orderId });
+    return row ? { type: row.type, buffer: Buffer.from(row.data, 'base64') } : null;
+  }
 }
 
 class CatalogRepository {
@@ -95,6 +169,7 @@ class UsersRepository {
 function createPostgresRepositories(options) {
   const db = new SupabaseRpc(options);
   return { orders: new OrderRepository(db), catalog: new CatalogRepository(db),
-    config: new ConfigRepository(db), users: new UsersRepository(db) };
+    config: new ConfigRepository(db), users: new UsersRepository(db),
+    customers: new CustomersRepository(db), receipts: new ReceiptsRepository(db) };
 }
-module.exports = { OrderRepository, CatalogRepository, ConfigRepository, UsersRepository, createPostgresRepositories };
+module.exports = { OrderRepository, CatalogRepository, ConfigRepository, UsersRepository, CustomersRepository, ReceiptsRepository, createPostgresRepositories };
