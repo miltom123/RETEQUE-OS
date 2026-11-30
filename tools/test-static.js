@@ -9,10 +9,10 @@ const { createApp } = require('./backend/app');
 (async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rtq-static-'));
   const [webDist, appDir, dataDir] = ['dist', 'app', 'data'].map(d => path.join(tmp, d));
-  for (const dir of [path.join(webDist, 'assets'), path.join(appDir, 'carta'), dataDir]) fs.mkdirSync(dir, { recursive: true });
+  for (const dir of [path.join(webDist, 'assets'), path.join(appDir, 'carta'), path.join(appDir, 'assets'), dataDir]) fs.mkdirSync(dir, { recursive: true });
   for (const name of ['catalog.db.json', 'store.config.json']) fs.copyFileSync(path.join(__dirname, '..', 'data', name), path.join(dataDir, name));
   const files = { [path.join(webDist, 'index.html')]: 'TIENDA', [path.join(webDist, 'assets', 'a.js')]: 'JS', [path.join(webDist, 'robots.txt')]: 'ROBOTS',
-    [path.join(appDir, 'admin.html')]: 'PANEL', [path.join(appDir, 'carta', 'carta.pdf')]: 'PDF' };
+    [path.join(appDir, 'admin.html')]: 'PANEL', [path.join(appDir, 'assets', 'logo.png')]: 'LOGO', [path.join(appDir, 'carta', 'carta.pdf')]: 'PDF' };
   for (const [file, text] of Object.entries(files)) fs.writeFileSync(file, text);
 
   const app = createApp({ dataDir, appDir, webDist, logger: { log() {}, warn() {} }, storage: 'json', env: {} });
@@ -23,6 +23,7 @@ const { createApp } = require('./backend/app');
       assert.deepEqual(await get(route), [200, 'TIENDA'], `${route} abre la tienda también con enlace directo`);
     }
     assert.deepEqual(await get('/assets/a.js'), [200, 'JS']);
+    assert.deepEqual(await get('/assets/logo.png'), [200, 'LOGO'], 'El logo del panel (app/assets) se sigue sirviendo aunque /assets sea de la tienda');
     assert.deepEqual(await get('/robots.txt'), [200, 'ROBOTS'], 'Los archivos sueltos de la tienda se sirven');
     assert.deepEqual(await get('/admin'), [200, 'PANEL'], 'El panel sigue en /admin');
     assert.deepEqual(await get('/carta/carta.pdf'), [200, 'PDF'], 'La carta del panel no cambia');

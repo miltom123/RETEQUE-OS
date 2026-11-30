@@ -22,6 +22,10 @@ function serveStatic({ res, pathname }, { paths }) {
     const candidateFile = path.join(webDist, safePath);
     if (fs.existsSync(candidateFile) && !fs.statSync(candidateFile).isDirectory()) {
       filePath = candidateFile;
+    } else if (path.extname(pathname) && fs.existsSync(path.join(appDir, safePath)) && !fs.statSync(path.join(appDir, safePath)).isDirectory()) {
+      // El panel también guarda archivos en /assets (su logo): si la tienda no tiene ese archivo, sale el del panel
+      rootDir = appDir;
+      filePath = path.join(appDir, safePath);
     } else {
       filePath = path.join(webDist, 'index.html');
     }
