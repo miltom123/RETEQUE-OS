@@ -400,7 +400,7 @@ async function run() {
   assert.ok(sendNode.parameters.url.endsWith('/api/internal/whatsapp/send')); assert.equal(sendNode.retryOnFail, true); assert.equal(sendNode.maxTries, 3);
   assert.ok(!JSON.stringify(workflow).match(/clave-ia|DEEPSEEK_API_KEY|sb_secret|EAA[A-Za-z0-9]{20}/), 'El flujo no lleva claves');
   const dispatch = JSON.parse(fs.readFileSync(path.join(root, 'automation', 'n8n', 'despacho-motorizado.workflow.json'), 'utf8'));
-  assert.equal(dispatch.nodes.filter(n => /sendText/.test(n.parameters.url || '')).length, 3, 'El despacho envía grupo, operador y motorizado por WAHA');
+  assert.equal(dispatch.nodes.filter(n => /sendText/.test(n.parameters.url || '')).length, 1, 'n8n solo alerta al operador; los avisos los manda la API');
 
   console.log('IA (DeepSeek): cliente y reintentos, comprobantes por WhatsApp, compuerta de pago, agente con herramientas (carta, pedido, adicional con sí del cliente), guarda de montos, límite de temas y de uso, fallos y flujo de n8n: PASS');
 }

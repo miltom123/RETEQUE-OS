@@ -40,11 +40,11 @@ En el despliegue de AWS las genera `instalar.sh` (`deploy/aws/.env`, permiso 600
 | Variable | Para qué |
 |---|---|
 | `WAHA_URL` | Dirección de WAHA vista desde la API (`http://waha:3000` en Docker) |
-| `WAHA_API_KEY` | Clave de WAHA (cabecera `X-Api-Key`); la usan la API y el flujo de despacho |
+| `WAHA_API_KEY` | Clave de WAHA (cabecera `X-Api-Key`); la usan la API y la alerta del flujo de despacho |
 | `WAHA_SESSION` | Nombre de la sesión (`default`) |
 | `WAHA_HOOK_HMAC_KEY` | Firma de cada aviso de WAHA a la API; en WAHA es `WHATSAPP_HOOK_HMAC_KEY` |
 | `WAHA_DASHBOARD_USERNAME` y `WAHA_DASHBOARD_PASSWORD` | Acceso al panel de WAHA, donde se escanea el QR |
-| `WAHA_GROUP_CHAT_ID` | Opcional: grupo de motorizados (termina en `@g.us`), para el flujo de despacho |
+| `WAHA_GROUP_CHAT_ID` | Destino de los avisos de despacho: el grupo de motorizados (`…@g.us`) o, para pruebas, un chat propio (`519XXXXXXXX@c.us`). Sin él, el despacho falla con un error claro y el pedido no sale a reparto |
 | `RTQ_N8N_WHATSAPP_URL` y `RTQ_N8N_TOKEN` | Webhook del flujo de pedidos y token compartido con n8n |
 
 ## 2. Vincular el número (una sola vez)
@@ -79,6 +79,15 @@ La API también responde `GET /api/internal/whatsapp/status` (con `x-rtq-token`)
 - La carta es informativa: los precios y la disponibilidad siguen saliendo del catálogo de RETEQUE-OS al armar el pedido.
 - Si el mensaje trae un código RTQ-… o habla de un pedido, sigue su propia ruta (confirmación o estado) y no se manda la carta.
 - Para cambiar la carta, reemplaza el PDF con el mismo nombre y vuelve a desplegar la API.
+
+## 4c. Despacho a motorizados
+
+- El personal pulsa "Ofrecer al grupo" (o mueve un delivery a reparto) y la API manda el aviso por WAHA a `WAHA_GROUP_CHAT_ID`, sin datos del cliente y con un enlace para tomar el pedido.
+- El pedido pasa a reparto **solo cuando WAHA acepta el aviso**. Si WAHA lo rechaza, tarda más de `WAHA_TIMEOUT_MS` (8 s) o no hay destino, el despacho queda en "Aviso no enviado" con el motivo, el pedido conserva su estado y el panel ofrece "Reintentar envío".
+- Cada aviso tiene una clave de idempotencia (`despacho-<pedido>-oferta-<n>`). Un doble clic o un reintento después de un aviso aceptado no manda otro; "Reofrecer al grupo" lo vuelve a publicar pasados 2 minutos.
+- El motorizado que toma el pedido recibe la comanda completa por mensaje privado, también por WAHA y con su propia clave.
+- El flujo de n8n "Despacho al motorizado" ya no manda mensajes al grupo: recibe `dispatch.offered` después de que WAHA aceptó y solo alerta al operador si nadie lo toma en los minutos configurados.
+- Para probar sin el grupo real, usa como destino un chat propio: `bash configurar.sh WAHA_GROUP_CHAT_ID` y escribe `51960665634@c.us`.
 
 ## 5. IA de DeepSeek: dudas y comprobantes de pago
 

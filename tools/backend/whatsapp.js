@@ -96,7 +96,10 @@ const findOrderCode = text => { const m = CODE_RE.exec(String(text || '')); retu
 // El id de un celular peruano es 51 + 9 dígitos
 const waIdOfPhone = phone => { const local = normalizePeruMobile(phone); return local ? '51' + local : null; };
 
-function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl = globalThis.fetch, now = Date.now, timeoutMs = 8000, ai: injectedAi }) {
+function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl = globalThis.fetch, now = Date.now, timeoutMs: givenTimeout, ai: injectedAi }) {
+  // WAHA_TIMEOUT_MS: espera máxima por WAHA (1 a 60 s; 8 s por defecto). Al vencer, el envío queda para reintentar.
+  const wahaTimeout = Number(env.WAHA_TIMEOUT_MS);
+  const timeoutMs = givenTimeout || (wahaTimeout >= 1000 && wahaTimeout <= 60000 ? wahaTimeout : 8000);
   const ai = injectedAi || createAi({ env, fetchImpl, logger });
   const hits = new Map();
   // Límite por clave: la IA cuesta por uso, así que un número no puede gastar el saldo con mensajes en ráfaga

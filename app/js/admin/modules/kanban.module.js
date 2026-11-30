@@ -51,10 +51,11 @@
       const d = ord.dispatch;
       if (ord.mode !== 'delivery' || !d) return '';
       const map = {
+        sending: ['kds-pay-amber', '🛵 Enviando aviso…'],
         offered: ['kds-pay-amber', '🛵 Ofrecido al grupo'],
         assigned: ['kds-pay-green', '🛵 ' + escapeHtml(d.driverName || 'Asignado')],
         manual: ['kds-pay-green', '🛵 ' + escapeHtml(d.driverName || 'Coordinado') + ' (manual)'],
-        failed: ['kds-pay-red', '⚠ n8n falló: coordinar a mano'],
+        failed: ['kds-pay-red', '⚠ Aviso a motorizados no enviado'],
       };
       const [cls, text] = map[d.status] || [];
       return cls ? `<span class="kds-tag-pay ${cls}">${text}</span>` : '';
@@ -411,6 +412,11 @@
         });
         const data = await res.json();
         if (res.status === 401) window.lockAdminApp();
+        if (!res.ok && data.order) {
+          // El pedido no cambió de estado pero trae información nueva (por ejemplo, el error del aviso a motorizados)
+          const failedIndex = ORDERS.findIndex(order => order.id === id);
+          if (failedIndex !== -1) { ORDERS[failedIndex] = data.order; window.saveOrdersData(); renderKanban(); }
+        }
         if (!res.ok) throw new Error(data.error || 'No se pudo guardar el cambio.');
         if (!window.adminAuthenticated) return null;
         const index = ORDERS.findIndex(order => order.id === id);
@@ -555,17 +561,18 @@
       const d = ord.dispatch || {};
       const cleanId = encodeURIComponent(String(ord.id || ''));
       const states = {
+        sending: 'Enviando el aviso a los motorizados…',
         offered: `Ofrecido al grupo de motorizados${d.offeredAt ? ' a las ' + new Date(d.offeredAt).toLocaleTimeString('es-PE', { timeZone: 'America/Lima', hour: '2-digit', minute: '2-digit' }) : ''}; esperando que alguien lo tome.`,
-        assigned: `Asignado a <strong>${escapeHtml(d.driverName || '')}</strong>; n8n le envió la comanda por WhatsApp.`,
+        assigned: `Asignado a <strong>${escapeHtml(d.driverName || '')}</strong>; WhatsApp aceptó la comanda que se le envió.`,
         manual: `Coordinado manualmente con <strong>${escapeHtml(d.driverName || '')}</strong>.`,
-        failed: `<strong style="color:var(--danger)">El envío automático falló</strong> (${escapeHtml(d.lastError || 'sin respuesta')}). Coordina por WhatsApp y regístralo aquí, o reintenta.`,
+        failed: `<strong style="color:var(--danger)">El aviso no se envió</strong> (${escapeHtml(d.lastError || 'sin respuesta')}). El pedido sigue en <strong>${escapeHtml(ord.status === 'delivery' ? 'reparto' : 'cocina')}</strong>. Reintenta (no se duplica si el anterior ya llegó) o coordina por WhatsApp y regístralo aquí.`,
       };
       const options = DRIVERS.map(dr => `<option value="${escapeHtml(dr.id)}" ${dr.id === d.driverId ? 'selected' : ''}>${escapeHtml(dr.name)} · ${escapeHtml(dr.phone)}</option>`).join('');
       return `<div style="margin-top:14px; padding:12px 14px; border:1px solid var(--border); border-radius:var(--radius-sm); font-size:12.5px;">
         <div style="font-size:12px; color:var(--text-muted); font-weight:600; margin-bottom:6px;">DESPACHO AL MOTORIZADO</div>
         <div>${states[d.status] || 'Aún no se despacha. Al pasar a reparto se ofrece automáticamente al grupo.'}</div>
         <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; align-items:center;">
-          <button class="btn btn-outline btn-sm" onclick="dispatchOrder('${cleanId}')">${d.status ? '↻ Reofrecer al grupo' : '🛵 Ofrecer al grupo'}</button>
+          <button class="btn btn-outline btn-sm" onclick="dispatchOrder('${cleanId}', false, false, ${d.status === 'offered' ? 'true' : 'false'})">${d.status === 'failed' ? '↻ Reintentar envío' : d.status === 'offered' ? '↻ Reofrecer al grupo' : '🛵 Ofrecer al grupo'}</button>
           ${options ? `<select id="dispatch-driver-select" class="form-control" style="max-width:220px; height:32px;" aria-label="Motorizado">${options}</select>
           <button class="btn btn-outline btn-sm" onclick="dispatchOrder('${cleanId}', true)">Asignar y enviar</button>
           <button class="btn btn-outline btn-sm" onclick="dispatchOrder('${cleanId}', true, true)">Ya lo coordiné</button>` : '<span style="color:var(--text-muted);">Registra motorizados en Usuarios para asignar directo.</span>'}
@@ -573,22 +580,24 @@
       </div>`;
     }
 
-    async function dispatchOrder(encodedId, withDriver = false, manual = false) {
+    const dispatching = new Set();
+    async function dispatchOrder(encodedId, withDriver = false, manual = false, reoffer = false) {
       const id = decodeURIComponent(encodedId);
+      if (dispatching.has(id)) return; // doble clic: el primer envío sigue en curso
+      dispatching.add(id);
       const select = document.getElementById('dispatch-driver-select');
-      const body = withDriver && select ? { driverId: select.value, manual } : {};
+      const body = withDriver && select ? { driverId: select.value, manual } : (reoffer ? { reoffer: true } : {});
       try {
         const res = await fetch('/api/pedidos/' + encodeURIComponent(id) + '/dispatch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
         const data = await res.json();
         if (res.status === 401) window.lockAdminApp();
-        if (!res.ok) throw new Error(data.error || 'No se pudo despachar.');
+        // Aunque el aviso falle, la API devuelve el pedido con el error del despacho para mostrarlo
         const index = ORDERS.findIndex(o => o.id === id);
-        if (index !== -1) ORDERS[index] = data.order;
-        renderKanban();
-        openOrderDetailModal(id);
-        const st = data.order.dispatch && data.order.dispatch.status;
-        showToast(st === 'failed' ? '⚠ n8n no respondió: coordina por WhatsApp y marca "Ya lo coordiné".' : 'Despacho de ' + id + ' registrado.');
-      } catch (error) { showToast(error.message); }
+        if (data.order && index !== -1) { ORDERS[index] = data.order; renderKanban(); openOrderDetailModal(id); }
+        if (!res.ok) throw new Error(data.error || 'No se pudo despachar.');
+        showToast(data.duplicate ? 'El aviso de ' + id + ' ya estaba enviado: no se repitió.' : 'Aviso de ' + id + ' aceptado por WhatsApp.');
+      } catch (error) { showToast('⚠ ' + error.message); }
+      finally { dispatching.delete(id); }
     }
 
     function dispatchToDriverWhatsApp(ordId) {

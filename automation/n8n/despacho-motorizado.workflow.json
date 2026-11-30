@@ -111,33 +111,6 @@
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "={{ $env.WAHA_URL }}/api/sendText",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "X-Api-Key",
-              "value": "={{ $env.WAHA_API_KEY }}"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ session: $env.WAHA_SESSION || 'default', chatId: $env.WAHA_GROUP_CHAT_ID, text: $json.body.text }) }}",
-        "options": {}
-      },
-      "id": "a4",
-      "name": "Avisar al grupo (sin datos del cliente)",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        680,
-        180
-      ]
-    },
-    {
-      "parameters": {
         "amount": "={{ $('Evento RETEQUE-OS').item.json.body.alertAfterMinutes || 5 }}",
         "unit": "minutes"
       },
@@ -240,33 +213,6 @@
         1560,
         120
       ]
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "={{ $env.WAHA_URL }}/api/sendText",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "X-Api-Key",
-              "value": "={{ $env.WAHA_API_KEY }}"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ session: $env.WAHA_SESSION || 'default', chatId: $json.body.driver.phone + '@c.us', text: $json.body.text }) }}",
-        "options": {}
-      },
-      "id": "a9",
-      "name": "Comanda privada al motorizado",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        680,
-        420
-      ]
     }
   ],
   "connections": {
@@ -297,29 +243,12 @@
       "main": [
         [
           {
-            "node": "Avisar al grupo (sin datos del cliente)",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Comanda privada al motorizado",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Avisar al grupo (sin datos del cliente)": {
-      "main": [
-        [
-          {
             "node": "Esperar plazo para tomarlo",
             "type": "main",
             "index": 0
           }
-        ]
+        ],
+        []
       ]
     },
     "Esperar plazo para tomarlo": {

@@ -1,18 +1,19 @@
 /**
- * Despacho al motorizado automatizado con n8n (RFI-14). n8n solo envía mensajes; el backend decide.
+ * Despacho al motorizado (RFI-14). La API manda los avisos por WAHA y solo da por enviado lo que WAHA aceptó.
  *
  * Flujo:
- *  1. El pedido de delivery pasa a "delivery" (o el personal pulsa Despachar).
- *  2. Sin motorizado elegido -> evento `dispatch.offered` al webhook de n8n: n8n avisa al grupo de
- *     motorizados SIN datos del cliente (RNF-03), con un enlace para tomar el pedido, y si nadie lo
- *     toma en `alertAfterMinutes` (5 por defecto, RNF-06) avisa al operador.
- *  3. El motorizado que lo toma (o el que elige el personal) -> evento `dispatch.assigned` con la
- *     comanda completa, que n8n envía solo a ese motorizado por mensaje privado.
- *  4. Si n8n no responde, el pedido queda con dispatch.status = 'failed' y el panel ofrece la
- *     coordinación manual y el reintento (RNF-05). El estado del pedido nunca se pierde por esto.
+ *  1. El personal pulsa "Ofrecer al grupo" o mueve un pedido de delivery a reparto: la API escribe al destino
+ *     configurado (WAHA_GROUP_CHAT_ID: el grupo de motorizados, o un chat de prueba) SIN datos del cliente
+ *     (RNF-03) y con un enlace para tomar el pedido.
+ *  2. Solo si WAHA acepta el mensaje el despacho queda "offered" y el pedido pasa a reparto. Si WAHA falla,
+ *     tarda o no hay destino, el despacho queda "failed" con el error y el pedido conserva su estado: el panel
+ *     muestra el error y permite reintentar con la MISMA clave de idempotencia (nunca se manda dos veces).
+ *  3. El motorizado que lo toma (o el que elige el personal) recibe la comanda completa por mensaje privado.
+ *  4. Tras el aviso aceptado, n8n recibe dispatch.offered (si está configurado) solo para alertar al operador
+ *     si nadie toma el pedido en `alertAfterMinutes` (5 por defecto, RNF-06).
  *
- * Variables de entorno: RTQ_N8N_WEBHOOK_URL (webhook de n8n), RTQ_N8N_TOKEN (secreto compartido
- * en ambos sentidos) y RTQ_PUBLIC_URL (dirección pública del backend para los enlaces).
+ * Variables: WAHA_GROUP_CHAT_ID (destino de los avisos, …@g.us o …@c.us), RTQ_N8N_WEBHOOK_URL (alerta en n8n),
+ * RTQ_N8N_TOKEN y RTQ_PUBLIC_URL (dirección pública del backend para los enlaces).
  */
 const crypto = require('crypto');
 const { normalizePeruMobile, sanitizeString, cleanId } = require('./sanitize');
@@ -94,25 +95,35 @@ function assignedPayload(order, driver) {
   };
 }
 
-function createDispatcher({ repos, logger = console, env = process.env, fetchImpl = globalThis.fetch, timeoutMs = 8000 }) {
+const REOFFER_GAP_MS = 2 * 60 * 1000;
+const ACCEPTED = ['offered', 'assigned', 'manual'];
+
+function createDispatcher({ repos, logger = console, env = process.env, fetchImpl = globalThis.fetch, timeoutMs = 8000, whatsapp = null, now = Date.now }) {
   const webhook = env.RTQ_N8N_WEBHOOK_URL || '';
   const token = env.RTQ_N8N_TOKEN || '';
   const publicUrl = String(env.RTQ_PUBLIC_URL || '').replace(/\/$/, '');
+  const destination = String(env.RTQ_DISPATCH_CHAT_ID || env.WAHA_GROUP_CHAT_ID || '').trim();
+  const iso = () => new Date(now()).toISOString();
 
-  async function send(payload) {
-    if (!webhook) throw new Error('n8n no está configurado (RTQ_N8N_WEBHOOK_URL).');
-    let response;
+  // Alerta en n8n (opcional): si falla, el aviso ya se entregó y no cambia nada
+  async function notifyN8n(payload) {
+    if (!webhook) return false;
     try {
-      response = await fetchImpl(webhook, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-rtq-token': token },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-    } catch {
-      throw new Error('n8n no respondió.');
+      const res = await fetchImpl(webhook, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-rtq-token': token }, body: JSON.stringify(payload), signal: AbortSignal.timeout(Math.min(timeoutMs, 3000)) });
+      return res.ok;
+    } catch { return false; }
+  }
+
+  // Un mensaje por WAHA con su clave; devuelve { ok } o { ok: false, error, busy }
+  async function deliver(target, text, key, orderId) {
+    if (!whatsapp) return { ok: false, error: 'WhatsApp no está configurado en la API.' };
+    try {
+      const out = await whatsapp.send({ ...target, text, orderId, idempotencyKey: key });
+      return { ok: true, duplicate: Boolean(out.duplicate), messageId: out.messageId };
+    } catch (error) {
+      if (error.code === 'in_flight') return { ok: false, busy: true, error: 'Ese aviso ya se está enviando.' };
+      return { ok: false, error: String(error.message || 'WAHA no aceptó el mensaje.').slice(0, 200) };
     }
-    if (!response.ok) throw new Error(`n8n respondió ${response.status}.`);
   }
 
   async function save(order, dispatch) {
@@ -121,31 +132,58 @@ function createDispatcher({ repos, logger = console, env = process.env, fetchImp
 
   // Asigna un motorizado y le manda la comanda completa. `manual`: el personal ya coordinó por su cuenta.
   async function assign(order, driver, { manual = false } = {}) {
-    const base = { ...(order.dispatch || {}), driverId: driver.id, driverName: driver.name, assignedAt: new Date().toISOString(), takeTokenHash: null };
-    if (manual) return save(order, { ...base, status: 'manual', lastError: null });
-    try {
-      await send(assignedPayload(order, driver));
-      return save(order, { ...base, status: 'assigned', attempts: (base.attempts || 0) + 1, lastError: null });
-    } catch (error) {
-      logger.warn(`[DESPACHO] ${order.id}: ${error.message}`);
-      return save(order, { ...base, status: 'failed', attempts: (base.attempts || 0) + 1, lastError: error.message });
+    const current = order.dispatch || {};
+    const base = { ...current, driverId: driver.id, driverName: driver.name, assignedAt: iso(), takeTokenHash: null };
+    if (manual) return { order: await save(order, { ...base, status: 'manual', notify: 'manual', lastError: null }), accepted: true };
+    const key = `despacho-${order.id}-comanda-${driver.id}`;
+    const sent = await deliver({ waId: '51' + driver.phone }, assignedPayload(order, driver).text, key, order.id);
+    if (sent.busy) return { order, accepted: false, busy: true, error: sent.error };
+    if (!sent.ok) {
+      logger.warn(`[DESPACHO] ${order.id}: comanda no enviada (${sent.error})`);
+      return { order: await save(order, { ...base, status: 'failed', notify: 'failed', key, attempts: (current.attempts || 0) + 1, lastError: sent.error, failedAt: iso() }), accepted: false, error: sent.error };
     }
+    return { order: await save(order, { ...base, status: 'assigned', notify: 'sent', key, attempts: (current.attempts || 0) + 1, lastError: null }), accepted: true, duplicate: sent.duplicate };
   }
 
-  // Ofrece el pedido al grupo de motorizados; devuelve el pedido con el estado de despacho guardado
-  async function offer(order) {
+  /**
+   * Ofrece el pedido al destino configurado. Devuelve { order, accepted, duplicate, error }.
+   * Un doble clic o un reintento tras un aviso aceptado no manda otro; `reoffer` lo vuelve a publicar (pasados 2 min).
+   */
+  async function offer(order, { reoffer = false } = {}) {
+    const current = order.dispatch || {};
+    if (current.status === 'offered' && (!reoffer || now() - Date.parse(current.offeredAt || 0) < REOFFER_GAP_MS)) {
+      return { order, accepted: true, duplicate: true };
+    }
+    if (['assigned', 'manual'].includes(current.status) && !reoffer) return { order, accepted: true, duplicate: true };
+    // La clave cambia solo al volver a ofrecer un aviso ya aceptado; un reintento tras un fallo usa la misma
+    const generation = (current.generation || 1) + (ACCEPTED.includes(current.status) && reoffer ? 1 : 0);
+    const key = `despacho-${order.id}-oferta-${generation}`;
     const config = (await repos.config.get()) || {};
+    if (!destination) {
+      const error = 'Falta configurar el destino de los motorizados (WAHA_GROUP_CHAT_ID).';
+      return { order: await save(order, { ...current, status: 'failed', notify: 'failed', generation, key, lastError: error, failedAt: iso() }), accepted: false, error };
+    }
+    // El token para tomar el pedido se guarda antes de enviar: el enlace del mensaje ya es válido cuando llega
     const takeToken = crypto.randomBytes(16).toString('hex');
-    const dispatch = { ...(order.dispatch || {}), takeTokenHash: sha256(takeToken), offeredAt: new Date().toISOString(), driverId: null, driverName: null, assignedAt: null };
     const takeUrl = `${publicUrl}/api/dispatch/take?o=${encodeURIComponent(order.id)}&t=${takeToken}`;
     const statusUrl = `${publicUrl}/api/internal/dispatch/${encodeURIComponent(order.id)}`;
-    try {
-      await send(offerPayload(order, { takeUrl, statusUrl, config }));
-      return save(order, { ...dispatch, status: 'offered', attempts: (dispatch.attempts || 0) + 1, lastError: null });
-    } catch (error) {
-      logger.warn(`[DESPACHO] ${order.id}: ${error.message}`);
-      return save(order, { ...dispatch, status: 'failed', attempts: (dispatch.attempts || 0) + 1, lastError: error.message });
+    const payload = offerPayload(order, { takeUrl, statusUrl, config });
+    const prepared = await save(order, { ...current, status: 'sending', takeTokenHash: sha256(takeToken), generation, key, driverId: null, driverName: null, assignedAt: null });
+    const sent = await deliver({ chatId: destination }, payload.text, key, order.id);
+    if (sent.busy) return { order: prepared, accepted: false, busy: true, error: sent.error };
+    if (!sent.ok) {
+      logger.warn(`[DESPACHO] ${order.id}: aviso no enviado (${sent.error})`);
+      const failed = await save(prepared, { ...prepared.dispatch, status: 'failed', notify: 'failed', attempts: (current.attempts || 0) + 1, lastError: sent.error, failedAt: iso() });
+      return { order: failed, accepted: false, error: sent.error };
     }
+    // Un reintento cuyo primer intento sí llegó a WAHA devuelve el mensaje ya enviado: el enlace nuevo no sirve,
+    // así que se conserva el token anterior si lo había
+    const dispatch = { ...prepared.dispatch, status: 'offered', notify: 'sent', offeredAt: iso(), messageId: sent.messageId || null, attempts: (current.attempts || 0) + 1, lastError: null };
+    if (sent.duplicate && current.takeTokenHash) dispatch.takeTokenHash = current.takeTokenHash;
+    const offered = await save(prepared, dispatch);
+    // La alerta de n8n se pide después de que WAHA aceptó; si n8n no responde, el aviso ya se entregó igual
+    await notifyN8n({ ...payload, text: undefined });
+    return { order: offered, accepted: true, duplicate: sent.duplicate };
   }
 
   // Un motorizado toma el pedido desde el enlace del grupo, identificándose con su celular
@@ -159,10 +197,10 @@ function createDispatcher({ repos, logger = console, env = process.env, fetchImp
     const phone = normalizePeruMobile(rawPhone);
     const driver = activeDrivers(await repos.config.get()).find(d => d.phone === phone);
     if (!driver) return { ok: false, error: 'Ese celular no está registrado como motorizado activo.' };
-    // Se invalida el enlace antes de avisar a n8n: si dos motorizados lo toman a la vez, solo uno gana
+    // Se invalida el enlace antes de enviar la comanda: si dos motorizados lo toman a la vez, solo uno gana
     const claimed = await save(order, { ...order.dispatch, takeTokenHash: null });
-    const updated = await assign(claimed, driver);
-    return { ok: true, order: updated, driver };
+    const result = await assign(claimed, driver);
+    return { ok: true, order: result.order, driver, sent: result.accepted };
   }
 
   function isServiceRequest(req) {
@@ -170,7 +208,7 @@ function createDispatcher({ repos, logger = console, env = process.env, fetchImp
     return Boolean(token) && given.length === token.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(token));
   }
 
-  return { offer, assign, take, isServiceRequest, configured: Boolean(webhook) };
+  return { offer, assign, take, isServiceRequest, configured: Boolean(destination && whatsapp), destination: destination ? destination.replace(/^\d+(?=\d{4})/, '…') : null };
 }
 
 module.exports = { createDispatcher, normalizeDrivers, activeDrivers, alertMinutes, offerPayload, assignedPayload, DEFAULT_ALERT_MINUTES };

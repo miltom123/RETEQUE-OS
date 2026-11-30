@@ -267,7 +267,9 @@ async function run() {
   assert.ok(!JSON.stringify(workflow).match(/sb_secret|EAA[A-Za-z0-9]{20}/), 'El flujo no lleva claves');
   const dispatch = JSON.parse(fs.readFileSync(path.join(root, 'automation', 'n8n', 'despacho-motorizado.workflow.json'), 'utf8'));
   const dispatchSends = dispatch.nodes.filter(n => /sendText/.test(n.parameters.url || ''));
-  assert.equal(dispatchSends.length, 3, 'El despacho envía grupo, operador y motorizado por WAHA');
+  // Los avisos al grupo y la comanda los manda la API (con idempotencia); n8n solo alerta al operador si nadie lo toma
+  assert.equal(dispatchSends.length, 1, 'El flujo de despacho solo manda la alerta al operador');
+  assert.ok(dispatch.nodes.some(n => n.name === 'Alertar al operador'));
   for (const n of dispatchSends) assert.ok(JSON.stringify(n.parameters).includes('WAHA_API_KEY'));
 
   await internal('/api/internal/whatsapp/handoff', { waId, active: true });

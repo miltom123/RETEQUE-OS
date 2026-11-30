@@ -33,7 +33,7 @@ const d=await r.json();m.style.color=r.ok?'#13A24D':'#C81E1E';m.textContent=r.ok
 }
 
 async function handleDispatch({ req, res, pathname, parsedUrl, currentUser }, deps) {
-  const { repos, dispatcher, checkTakeLimit } = deps;
+  const { repos, dispatcher, checkTakeLimit, whatsapp } = deps;
 
   const match = pathname.match(/^\/api\/pedidos\/([^/]+)\/dispatch$/);
   if (match && req.method === 'POST') {
@@ -44,15 +44,24 @@ async function handleDispatch({ req, res, pathname, parsedUrl, currentUser }, de
     if (order.mode !== 'delivery' || !['kitchen', 'delivery'].includes(order.status)) return sendJson(res, 400, { error: 'Solo se despachan pedidos de delivery en cocina o en reparto.' });
     let body;
     try { body = await readJsonBody(req, 4 * 1024); } catch { return sendJson(res, 400, { error: 'Datos inválidos.' }); }
-    let updated;
+    let result;
     if (body.driverId) {
       const driver = activeDrivers(await repos.config.get()).find(d => d.id === cleanId(String(body.driverId)));
       if (!driver) return sendJson(res, 400, { error: 'Elige un motorizado activo.' });
-      updated = await dispatcher.assign(order, driver, { manual: body.manual === true });
+      result = await dispatcher.assign(order, driver, { manual: body.manual === true });
     } else {
-      updated = await dispatcher.offer(order);
+      result = await dispatcher.offer(order, { reoffer: body.reoffer === true });
     }
-    return sendJson(res, 200, { ok: true, order: staffOrderView(updated) });
+    let updated = result.order;
+    // Desde cocina, el pedido pasa a reparto solo cuando el aviso fue aceptado por WAHA (o se coordinó a mano)
+    if (result.accepted && updated.status === 'kitchen') {
+      updated = (await repos.orders.updateStatus(updated.id, 'delivery')) || updated;
+      if (whatsapp) whatsapp.statusChanged(updated).catch(() => {});
+    }
+    if (!result.accepted) {
+      return sendJson(res, result.busy ? 409 : 502, { ok: false, error: `No se pudo avisar a los motorizados: ${result.error}`, order: staffOrderView(updated) });
+    }
+    return sendJson(res, 200, { ok: true, duplicate: Boolean(result.duplicate), order: staffOrderView(updated) });
   }
 
   if (pathname === '/api/dispatch/take') {
@@ -93,7 +102,7 @@ async function handleDispatch({ req, res, pathname, parsedUrl, currentUser }, de
     if (!currentUser) return sendJson(res, 401, { error: 'Inicia sesión.' });
     if (req.method === 'GET') {
       const config = (await repos.config.get()) || {};
-      return sendJson(res, 200, { drivers: config.drivers || [], dispatchAlertMinutes: alertMinutes(config), n8nConfigured: dispatcher.configured });
+      return sendJson(res, 200, { drivers: config.drivers || [], dispatchAlertMinutes: alertMinutes(config), n8nConfigured: dispatcher.configured, dispatchConfigured: dispatcher.configured, dispatchDestination: dispatcher.destination });
     }
     if (req.method === 'PUT') {
       try {

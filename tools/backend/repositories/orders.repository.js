@@ -220,7 +220,9 @@ function normalizeReceipt(receipt) {
   return out;
 }
 
-const DISPATCH_STATUSES = ['offered', 'assigned', 'failed', 'manual'];
+// sending: el aviso salió hacia WAHA y aún no hay respuesta (el enlace para tomarlo ya es válido)
+const DISPATCH_STATUSES = ['sending', 'offered', 'assigned', 'failed', 'manual'];
+const NOTIFY_STATES = ['sent', 'failed', 'manual'];
 function normalizeDispatch(dispatch) {
   if (!dispatch || typeof dispatch !== 'object' || !DISPATCH_STATUSES.includes(dispatch.status)) return null;
   return {
@@ -232,6 +234,12 @@ function normalizeDispatch(dispatch) {
     assignedAt: isoOrNull(dispatch.assignedAt),
     attempts: Math.max(0, Math.min(99, parseInt(dispatch.attempts, 10) || 0)),
     lastError: sanitizeString(dispatch.lastError || '').slice(0, 200) || null,
+    // Resultado del aviso (aparte del estado del pedido): clave de idempotencia, intento y mensaje aceptado por WAHA
+    notify: NOTIFY_STATES.includes(dispatch.notify) ? dispatch.notify : null,
+    key: /^[A-Za-z0-9._:-]{8,120}$/.test(dispatch.key || '') ? dispatch.key : null,
+    generation: Math.max(1, Math.min(99, parseInt(dispatch.generation, 10) || 1)),
+    messageId: dispatch.messageId ? String(dispatch.messageId).slice(0, 200) : null,
+    failedAt: isoOrNull(dispatch.failedAt),
   };
 }
 

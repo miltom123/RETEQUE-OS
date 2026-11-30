@@ -99,7 +99,6 @@ function createApp(options = {}) {
     checkCustomerLoginLimit: createRateLimiter({ max: 10, windowMs: 10 * 60 * 1000, message: 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.' }),
     checkReceiptLimit: createRateLimiter({ max: 10, windowMs: 10 * 60 * 1000, message: 'Demasiados envíos de constancia. Espera unos minutos.' }),
     checkTakeLimit: createRateLimiter({ max: 20, windowMs: 10 * 60 * 1000, message: 'Demasiados intentos. Espera unos minutos.' }),
-    dispatcher: createDispatcher({ repos, logger, env: options.env || process.env, fetchImpl: options.fetch }),
     whatsapp: createWhatsApp({ repos, logger, env: options.env || process.env, fetchImpl: options.fetch, now: options.now }),
     expirePendingOrders: createPendingExpiry({
       orders: repos.orders,
@@ -108,6 +107,8 @@ function createApp(options = {}) {
       now: options.now
     })
   };
+  // El despacho escribe por WAHA con el mismo cliente de WhatsApp (claves de idempotencia compartidas)
+  deps.dispatcher = createDispatcher({ repos, logger, env: options.env || process.env, fetchImpl: options.fetch, whatsapp: deps.whatsapp, now: options.now });
 
   async function routeRequest(req, res) {
     handleCors(req, res);
