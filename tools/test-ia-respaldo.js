@@ -105,6 +105,7 @@ async function run() {
   assert.ok(valid.body.reply.includes(`S/ ${Number(productos[0].precio).toFixed(2)}`), 'El precio sale de buscar_carta');
   const system = ai.received[0].body.messages[0].content;
   assert.match(system, /ACLARAR/, 'Las reglas piden aclarar las consultas ambiguas');
+  assert.match(system, /RECOMENDAR: antes de nombrar.*buscar_carta/, 'Las reglas exigen consultar la carta antes de recomendar un producto');
   assert.equal(ai.received[0].body.thinking.type, 'disabled', 'Sin modo thinking: gasta menos');
 
   // 2. Fuera de alcance: responde una frase y vuelve al tema; a la tercera seguida se pausa
