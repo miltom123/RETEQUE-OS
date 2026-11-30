@@ -109,7 +109,7 @@ async function run() {
   assert.match(system, /RECOMENDAR: antes de nombrar.*buscar_carta/, 'Las reglas exigen consultar la carta antes de recomendar un producto');
   assert.equal(ai.received[0].body.thinking.type, 'disabled', 'Sin modo thinking: gasta menos');
   const busqueda = JSON.parse(toolMsg.body.messages[toolMsg.body.messages.length - 1].content);
-  assert.ok(busqueda.otros.length > 0 && busqueda.productos.length + busqueda.otros.length === busqueda.coincidencias && busqueda.otros.every(p => p.nombre && Number.isFinite(p.precio)), 'El modelo recibe el precio de todas las coincidencias, no solo de las 6 detalladas');
+  assert.ok(busqueda.precios.length === Math.min(26, busqueda.coincidencias) && busqueda.precios.every((p, i, all) => p.nombre && (!i || all[i - 1].precio <= p.precio)), 'El modelo recibe todas las coincidencias ordenadas de menor a mayor precio, no solo las 6 detalladas');
   assert.ok(!/adicional/i.test(system) && ai.received[0].body.tools.every(t => !/adicional/.test(t.function.name)), 'Sin pedido ligado el modelo no conoce los adicionales: no puede ofrecerlos');
 
   // 2. Fuera de alcance: responde una frase y vuelve al tema; a la tercera seguida se pausa
