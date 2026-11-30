@@ -33,12 +33,15 @@ const { CustomersRepository } = require('./repositories/customers.repository');
 const { ReceiptsRepository } = require('./repositories/receipts.repository');
 const { createCustomerAuth, loadSecret } = require('./customer-auth');
 const { createDispatcher } = require('./dispatch');
+const { createWhatsApp } = require('./whatsapp');
+const { handleWhatsapp } = require('./routes/whatsapp.routes');
+const { WhatsappRepository } = require('./repositories/whatsapp.repository');
 const { serveStatic } = require('./routes/static.routes');
 
 // El orden importa: reproduce la cadena de if de la versión monolítica, incluidos los casos
 // en que un método no contemplado continúa hacia la siguiente ruta y termina en estáticos.
 // Constancias y despacho van antes que pedidos: usan rutas /api/pedidos/:id/... que pedidos trataría como cambio de estado.
-const API_ROUTES = [handleReports, handleUsers, handleCaja, handleAuth, handleCustomers, handleReceipts, handleDispatch, handleOrders, handleConfig, handleCatalog, handlePublic];
+const API_ROUTES = [handleWhatsapp, handleReports, handleUsers, handleCaja, handleAuth, handleCustomers, handleReceipts, handleDispatch, handleOrders, handleConfig, handleCatalog, handlePublic];
 
 function isAdminOnly(pathname, method) {
   return pathname.startsWith('/api/users') || pathname.startsWith('/api/reports') || (pathname === '/api/drivers' && method !== 'GET') ||
@@ -72,7 +75,8 @@ function createApp(options = {}) {
     const orders = new OrderRepository(paths.ordersFile, logger);
     const customers = new CustomersRepository(paths.dataDir);
     const receipts = new ReceiptsRepository(paths.dataDir);
-    repos = { users, config, catalog, orders, customers, receipts };
+    const whatsapp = new WhatsappRepository(paths.dataDir);
+    repos = { users, config, catalog, orders, customers, receipts, whatsapp };
   }
 
   // Clientes y constancias van al mismo almacenamiento que los pedidos (archivos o PostgreSQL)
@@ -96,6 +100,7 @@ function createApp(options = {}) {
     checkReceiptLimit: createRateLimiter({ max: 10, windowMs: 10 * 60 * 1000, message: 'Demasiados envíos de constancia. Espera unos minutos.' }),
     checkTakeLimit: createRateLimiter({ max: 20, windowMs: 10 * 60 * 1000, message: 'Demasiados intentos. Espera unos minutos.' }),
     dispatcher: createDispatcher({ repos, logger, env: options.env || process.env, fetchImpl: options.fetch }),
+    whatsapp: createWhatsApp({ repos, logger, env: options.env || process.env, fetchImpl: options.fetch, now: options.now }),
     expirePendingOrders: createPendingExpiry({
       orders: repos.orders,
       logger,

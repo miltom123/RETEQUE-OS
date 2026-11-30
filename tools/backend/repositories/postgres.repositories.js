@@ -166,10 +166,24 @@ class UsersRepository {
   }
 }
 
+// Conversaciones y mensajes de WhatsApp (tablas whatsapp_conversations y whatsapp_messages)
+class WhatsappRepository {
+  constructor(db) { this.db = db; }
+  recordInbound({ wamid, waId, kind, text, at }) { return this.db.operation('wa.inbound', { wamid, waId, kind, text, at }); }
+  getConversation(waId) { return this.db.operation('wa.conversation.get', { waId }); }
+  saveConversation(waId, patch) {
+    const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
+    return this.db.operation('wa.conversation.save', { waId, patch: clean });
+  }
+  findOutbound(idempotencyKey) { return this.db.operation('wa.outbound.find', { idempotencyKey }); }
+  recordOutbound(message) { return this.db.operation('wa.outbound.insert', message); }
+  updateMessageStatus(wamid, status) { return this.db.operation('wa.status', { wamid, status }); }
+}
+
 function createPostgresRepositories(options) {
   const db = new SupabaseRpc(options);
   return { orders: new OrderRepository(db), catalog: new CatalogRepository(db),
     config: new ConfigRepository(db), users: new UsersRepository(db),
-    customers: new CustomersRepository(db), receipts: new ReceiptsRepository(db) };
+    customers: new CustomersRepository(db), receipts: new ReceiptsRepository(db), whatsapp: new WhatsappRepository(db) };
 }
-module.exports = { OrderRepository, CatalogRepository, ConfigRepository, UsersRepository, CustomersRepository, ReceiptsRepository, createPostgresRepositories };
+module.exports = { OrderRepository, CatalogRepository, ConfigRepository, UsersRepository, CustomersRepository, ReceiptsRepository, WhatsappRepository, createPostgresRepositories };

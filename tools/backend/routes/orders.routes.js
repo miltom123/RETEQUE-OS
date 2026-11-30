@@ -27,7 +27,7 @@ async function priceFromCatalog(items, catalogRepo) {
   });
 }
 
-async function handleOrders({ req, res, pathname, parsedUrl, currentUser }, { repos, auth, checkOrderRateLimit, expirePendingOrders, logger, dispatcher }) {
+async function handleOrders({ req, res, pathname, parsedUrl, currentUser }, { repos, auth, checkOrderRateLimit, expirePendingOrders, logger, dispatcher, whatsapp }) {
   if (pathname === '/api/pedidos') {
     // GET: Obtener todos los pedidos (Exclusivo Administrador autenticado para evitar fuga de PII)
     if (req.method === 'GET') {
@@ -126,11 +126,16 @@ async function handleOrders({ req, res, pathname, parsedUrl, currentUser }, { re
         if (currentUser.role === 'cashier' && order) {
           if (!cashierNextStatuses(order).includes(body.status)) return sendJson(res, 400, { error: 'Ese cambio de estado no está permitido para caja.' });
         }
+        // Con JSON el pedido leído es el mismo objeto que se actualiza: se guarda el estado anterior antes
+        const previousStatus = order ? order.status : null;
         let updated = await repos.orders.updateStatus(orderId, body.status);
         // Al salir a reparto se avisa a n8n; si falla, el estado ya quedó guardado y el panel ofrece coordinar a mano
         const assigned = updated && updated.dispatch && ['assigned', 'manual', 'offered'].includes(updated.dispatch.status);
         if (updated && body.status === 'delivery' && updated.mode === 'delivery' && !assigned) {
           try { updated = await dispatcher.offer(updated); } catch (error) { logger.warn(`[DESPACHO] ${orderId}: no se pudo registrar el despacho.`); }
+        }
+        if (updated && previousStatus && previousStatus !== updated.status && whatsapp) {
+          whatsapp.statusChanged(updated).catch(() => logger.warn(`[WHATSAPP] ${orderId}: no se pudo avisar el cambio de estado.`));
         }
         if (updated) {
           return sendJson(res, 200, { ok: true, order: staffOrderView(updated) });
