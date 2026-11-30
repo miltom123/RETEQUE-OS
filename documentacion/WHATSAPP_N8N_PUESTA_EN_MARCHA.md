@@ -82,6 +82,8 @@ La API también responde `GET /api/internal/whatsapp/status` (con `x-rtq-token`)
 
 ## 5. IA de DeepSeek: dudas y comprobantes de pago
 
+Qué plantilla responde en cada caso, qué datos recibe y cuándo deriva a una persona: ver [WHATSAPP_PLANTILLAS.md](WHATSAPP_PLANTILLAS.md).
+
 La IA **conversa con el cliente**: contesta las dudas de la carta, el estado del pedido y los pagos, agrega adicionales y lee las capturas de pago. Vive en la API (`tools/backend/agent.js`); **n8n solo entrega** el texto que la API devuelve. Es opcional: sin `DEEPSEEK_API_KEY` el cliente recibe textos fijos y todo sigue funcionando. La IA propone y el código decide y limita.
 
 **Pedido con Yape, Plin o transferencia**
