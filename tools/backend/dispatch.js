@@ -3,7 +3,7 @@
  *
  * Flujo:
  *  1. El personal pulsa "Ofrecer al grupo" o mueve un pedido de delivery a reparto: la API escribe al destino
- *     configurado (WAHA_GROUP_CHAT_ID: el grupo de motorizados, o un chat de prueba) SIN datos del cliente
+ *     configurado (WAHA_GROUP_CHAT_ID: el id …@g.us del grupo de motorizados) SIN datos del cliente
  *     (RNF-03) y con un enlace para tomar el pedido.
  *  2. Solo si WAHA acepta el mensaje el despacho queda "offered" y el pedido pasa a reparto. Si WAHA falla,
  *     tarda o no hay destino, el despacho queda "failed" con el error y el pedido conserva su estado: el panel
@@ -12,7 +12,8 @@
  *  4. Tras el aviso aceptado, n8n recibe dispatch.offered (si está configurado) solo para alertar al operador
  *     si nadie toma el pedido en `alertAfterMinutes` (5 por defecto, RNF-06).
  *
- * Variables: WAHA_GROUP_CHAT_ID (destino de los avisos, …@g.us o …@c.us), RTQ_N8N_WEBHOOK_URL (alerta en n8n),
+ * Variables: WAHA_GROUP_CHAT_ID (único destino de los avisos; debe ser un grupo, …@g.us: un chat individual
+ * como el del negocio se rechaza con un error visible), RTQ_N8N_WEBHOOK_URL (alerta en n8n),
  * RTQ_N8N_TOKEN y RTQ_PUBLIC_URL (dirección pública del backend para los enlaces).
  */
 const crypto = require('crypto');
@@ -102,7 +103,11 @@ function createDispatcher({ repos, logger = console, env = process.env, fetchImp
   const webhook = env.RTQ_N8N_WEBHOOK_URL || '';
   const token = env.RTQ_N8N_TOKEN || '';
   const publicUrl = String(env.RTQ_PUBLIC_URL || '').replace(/\/$/, '');
-  const destination = String(env.RTQ_DISPATCH_CHAT_ID || env.WAHA_GROUP_CHAT_ID || '').trim();
+  // Un solo lugar define el destino y tiene que ser un grupo: sin destino, o con un chat individual (por ejemplo el
+  // del negocio), el despacho se detiene con un error visible en vez de avisar al chat equivocado
+  const destination = String(env.WAHA_GROUP_CHAT_ID || '').trim();
+  const destinationError = !destination ? 'Falta configurar el destino de los motorizados (WAHA_GROUP_CHAT_ID).'
+    : !/^\d{8,40}(-\d{6,20})?@g\.us$/.test(destination) ? 'El destino de los motorizados no es un grupo de WhatsApp: WAHA_GROUP_CHAT_ID debe ser el id del grupo (termina en @g.us).' : null;
   const iso = () => new Date(now()).toISOString();
 
   // Alerta en n8n (opcional): si falla, el aviso ya se entregó y no cambia nada
@@ -159,8 +164,8 @@ function createDispatcher({ repos, logger = console, env = process.env, fetchImp
     const generation = (current.generation || 1) + (ACCEPTED.includes(current.status) && reoffer ? 1 : 0);
     const key = `despacho-${order.id}-oferta-${generation}`;
     const config = (await repos.config.get()) || {};
-    if (!destination) {
-      const error = 'Falta configurar el destino de los motorizados (WAHA_GROUP_CHAT_ID).';
+    if (destinationError) {
+      const error = destinationError;
       return { order: await save(order, { ...current, status: 'failed', notify: 'failed', generation, key, lastError: error, failedAt: iso() }), accepted: false, error };
     }
     // El token para tomar el pedido se guarda antes de enviar: el enlace del mensaje ya es válido cuando llega
@@ -208,7 +213,7 @@ function createDispatcher({ repos, logger = console, env = process.env, fetchImp
     return Boolean(token) && given.length === token.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(token));
   }
 
-  return { offer, assign, take, isServiceRequest, configured: Boolean(destination && whatsapp), destination: destination ? destination.replace(/^\d+(?=\d{4})/, '…') : null };
+  return { offer, assign, take, isServiceRequest, configured: Boolean(!destinationError && whatsapp), destination: destination ? destination.replace(/^\d+(?=\d{4})/, '…') : null };
 }
 
 module.exports = { createDispatcher, normalizeDrivers, activeDrivers, alertMinutes, offerPayload, assignedPayload, DEFAULT_ALERT_MINUTES };

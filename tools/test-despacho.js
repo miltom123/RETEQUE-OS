@@ -26,13 +26,14 @@ function panelView() {
 }
 
 async function startWaha() {
-  const state = { mode: 'ok', group: [], attempts: 0 };
+  const state = { mode: 'ok', group: [], attempts: 0, sends: 0 };
   const server = http.createServer((req, res) => {
     let raw = '';
     req.on('data', c => raw += c);
     req.on('end', () => {
       const body = raw ? JSON.parse(raw) : {};
       if (!req.url.startsWith('/api/send')) { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('{"status":"WORKING"}'); return; }
+      state.sends += 1; // cualquier destino
       if (body.chatId === GROUP) state.attempts += 1;
       if (state.mode === 'hang') return; // no responde: la API corta por timeout
       if (state.mode === 'reject') { res.writeHead(500, { 'Content-Type': 'application/json' }); res.end('{"message":"Session default is not WORKING"}'); return; }
@@ -159,6 +160,17 @@ async function run() {
   o = await sinDestino.order(e);
   assert.equal(o.status, 'kitchen'); assert.equal(o.dispatch.status, 'failed');
   assert.match(view(o).section, /Falta configurar el destino/);
+  // 6b. El destino es el chat del negocio (o cualquier chat individual): se rechaza sin llamar a WAHA
+  const antes = waha.state.sends;
+  const chatNegocio = await startApp({ WAHA_URL: waha.url, WAHA_GROUP_CHAT_ID: '51960665634@c.us' });
+  const f = await chatNegocio.kitchenOrder();
+  const wrongTarget = await chatNegocio.dispatch(f);
+  assert.equal(wrongTarget.status, 502);
+  assert.match(wrongTarget.body.error, /no es un grupo de WhatsApp/);
+  o = await chatNegocio.order(f);
+  assert.ok(o.status === 'kitchen' && o.dispatch.status === 'failed', 'Con un destino que no es un grupo el pedido conserva su estado');
+  assert.equal(waha.state.sends, antes, 'No sale ningún mensaje hacia el chat equivocado');
+  assert.equal((await chatNegocio.call('/api/drivers', { headers: chatNegocio.admin })).body.dispatchConfigured, false, 'El panel sabe que el despacho no está configurado');
   const drivers = await sinDestino.call('/api/drivers', { headers: sinDestino.admin });
   assert.equal(drivers.body.dispatchConfigured, false, 'El panel sabe que falta el destino');
 

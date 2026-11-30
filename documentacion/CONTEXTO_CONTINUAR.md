@@ -69,7 +69,7 @@ En el equipo anterior pasaron todas las suites hasta `test-requirements`. `test-
 
    Nota: `docker compose up -d` sin `--build` **no** toma el código nuevo; siempre usar `--build api`.
 
-3. **Destino simulado del despacho**: `bash configurar.sh WAHA_GROUP_CHAT_ID` y escribir `51960665634@c.us` (el propio número del negocio). Para el grupo real de motorizados, su id termina en `@g.us`.
+3. **Destino del despacho**: el grupo "Grupo de deliverys". Se guarda con `bash waha-grupos.sh "Grupo de deliverys"` (el script busca su id `…@g.us` en WAHA). El chat del negocio `51960665634@c.us` ya no vale como destino: la API lo rechaza.
 4. **Clave nueva de DeepSeek** (la anterior se considera expuesta):
    - Crearla en https://platform.deepseek.com/api_keys.
    - `bash configurar.sh DEEPSEEK_API_KEY` y pegarla **una sola vez** (no se ve al pegar).

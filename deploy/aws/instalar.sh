@@ -96,7 +96,7 @@ fi
 
 say "6/6 Levantando API, n8n y Caddy"
 cd "$DIR/deploy/aws"
-# WAHA_GROUP_CHAT_ID (grupo de motorizados, termina en @g.us) es opcional: se completa luego con configurar.sh
+# WAHA_GROUP_CHAT_ID (grupo de motorizados, termina en @g.us) se completa luego con: bash waha-grupos.sh "Nombre del grupo"
 grep -q '^WAHA_GROUP_CHAT_ID=' .env || echo 'WAHA_GROUP_CHAT_ID=' >> .env
 sudo docker compose --env-file .env up -d --build
 # Los flujos se importan desactivados; se activan en el editor de n8n

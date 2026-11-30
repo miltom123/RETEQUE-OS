@@ -44,7 +44,7 @@ En el despliegue de AWS las genera `instalar.sh` (`deploy/aws/.env`, permiso 600
 | `WAHA_SESSION` | Nombre de la sesión (`default`) |
 | `WAHA_HOOK_HMAC_KEY` | Firma de cada aviso de WAHA a la API; en WAHA es `WHATSAPP_HOOK_HMAC_KEY` |
 | `WAHA_DASHBOARD_USERNAME` y `WAHA_DASHBOARD_PASSWORD` | Acceso al panel de WAHA, donde se escanea el QR |
-| `WAHA_GROUP_CHAT_ID` | Destino de los avisos de despacho: el grupo de motorizados (`…@g.us`) o, para pruebas, un chat propio (`519XXXXXXXX@c.us`). Sin él, el despacho falla con un error claro y el pedido no sale a reparto |
+| `WAHA_GROUP_CHAT_ID` | Destino de los avisos de despacho: el id del grupo de motorizados (`…@g.us`); se guarda con `bash waha-grupos.sh "Nombre del grupo"`. Sin él, o si no es un grupo, el despacho falla con un error claro y el pedido no sale a reparto |
 | `RTQ_N8N_WHATSAPP_URL` y `RTQ_N8N_TOKEN` | Webhook del flujo de pedidos y token compartido con n8n |
 
 ## 2. Vincular el número (una sola vez)
@@ -87,7 +87,9 @@ La API también responde `GET /api/internal/whatsapp/status` (con `x-rtq-token`)
 - Cada aviso tiene una clave de idempotencia (`despacho-<pedido>-oferta-<n>`). Un doble clic o un reintento después de un aviso aceptado no manda otro; "Reofrecer al grupo" lo vuelve a publicar pasados 2 minutos.
 - El motorizado que toma el pedido recibe la comanda completa por mensaje privado, también por WAHA y con su propia clave.
 - El flujo de n8n "Despacho al motorizado" ya no manda mensajes al grupo: recibe `dispatch.offered` después de que WAHA aceptó y solo alerta al operador si nadie lo toma en los minutos configurados.
-- Para probar sin el grupo real, usa como destino un chat propio: `bash configurar.sh WAHA_GROUP_CHAT_ID` y escribe `51960665634@c.us`.
+- **Destino: el grupo "Grupo de deliverys"** (`120363414564689570@g.us`), el único grupo de la cuenta vinculada. Vive en `deploy/aws/.env` como `WAHA_GROUP_CHAT_ID` (fuera del repositorio; reconstruir o volver a desplegar no lo cambia). Lo lee solo la API: el flujo de n8n no envía el aviso.
+- Para ver los grupos o cambiar el destino: `bash waha-grupos.sh` lista nombre, id y miembros; `bash waha-grupos.sh "Grupo de deliverys"` lo guarda y recrea la API. Con cero o varios grupos de ese nombre no cambia nada.
+- El destino tiene que ser un grupo (`…@g.us`). Sin destino, o con un chat individual como el del negocio (`51960665634@c.us`), el despacho se detiene, el pedido conserva su estado y el panel muestra el error. El +51 960 665 634 sigue siendo solo el contacto de clientes.
 
 ## 4d. Capturas de Yape en el panel
 
