@@ -28,7 +28,7 @@ const key = crypto.randomBytes(32).toString('hex');
 let gateway, started = false, pgPort;
 const fingerprints = () => Object.fromEntries(fs.readdirSync(path.join(root,'data')).sort().filter(n=>fs.statSync(path.join(root,'data',n)).isFile()).map(n=>[n,crypto.createHash('sha256').update(fs.readFileSync(path.join(root,'data',n))).digest('hex')]));
 const before = fingerprints();
-const command = (name,args) => execFileSync(exe(name),args,{windowsHide:true,stdio:'ignore',timeout:30000});
+const command = (name,args) => execFileSync(exe(name),args,{windowsHide:true,stdio:'ignore',timeout:120000});
 const pgArgs = () => ['-X','-w','-h','127.0.0.1','-p',String(pgPort),'-U','postgres','-d','postgres','-qAt','-v','ON_ERROR_STOP=1','-v','VERBOSITY=sqlstate'];
 const literal = value => "'"+JSON.stringify(value).replace(/'/g,"''")+"'::jsonb";
 function sql(query, asService = true) {
@@ -54,7 +54,7 @@ async function freePort() {
 async function suite(name,env) {
   const child=spawn(process.execPath,[path.join(root,'tools',name)],{env,windowsHide:true,stdio:['ignore','pipe','pipe']});
   let output=''; child.stdout.on('data',d=>output+=d); child.stderr.on('data',d=>output+=d);
-  const timer=setTimeout(()=>child.kill(),60000);
+  const timer=setTimeout(()=>child.kill(),180000);
   const code=await new Promise(resolve=>child.on('close',resolve)); clearTimeout(timer);
   // No copiar respuestas, claves o registros de las suites a la salida.
   console.log(`${name} RTQ_STORAGE=postgres: ${code===0?'PASS':'FAIL'}`);

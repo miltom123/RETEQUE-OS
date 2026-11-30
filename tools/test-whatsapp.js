@@ -175,7 +175,8 @@ async function run() {
   const login = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'administrador', password: '1234' }) });
   const admin = { Cookie: login.headers.get('set-cookie').split(';')[0] };
   assert.equal((await call('/api/pedidos/' + code, { method: 'PATCH', headers: admin, body: { status: 'kitchen' } })).status, 200);
-  await new Promise(r => setTimeout(r, 200));
+  // El aviso a n8n sale en segundo plano: se espera hasta 5 s (con PostgreSQL tarda más que con archivos)
+  for (let i = 0; i < 50 && !events().some(e => e.body.event === 'order.status_changed'); i++) await new Promise(r => setTimeout(r, 100));
   const statusEvent = events().find(e => e.body.event === 'order.status_changed');
   assert.ok(statusEvent, 'n8n recibe el cambio de estado');
   assert.equal(statusEvent.body.status, 'kitchen'); assert.equal(statusEvent.body.waId, waId);
