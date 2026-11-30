@@ -152,7 +152,7 @@ export const DirectCheckoutModal: React.FC<DirectCheckoutModalProps> = ({
               maxLength={PHONE_LENGTH}
               value={phone}
               onChange={(e) => setField('phone', sanitizePhoneInput(e.target.value))}
-              placeholder="Ej. 912266950"
+              placeholder="Ej. 987654321"
               className={`w-full h-10 px-3 rounded-[10px] border text-sm focus:outline-none focus:ring-2 ${
                 errors.phone ? 'border-[#D31728] focus:ring-[#D31728]/20' : 'border-neutral-200 focus:border-[#D31728]'
               }`}

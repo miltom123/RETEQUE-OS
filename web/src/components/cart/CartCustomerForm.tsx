@@ -76,7 +76,7 @@ export const CartCustomerForm: React.FC<CartCustomerFormProps> = ({
           maxLength={PHONE_LENGTH}
           value={phone}
           onChange={(e) => setField('phone', sanitizePhoneInput(e.target.value))}
-          placeholder="Ej. 912266950"
+          placeholder="Ej. 987654321"
           className={inputClass(Boolean(errors.phone))}
           aria-invalid={Boolean(errors.phone)}
         />

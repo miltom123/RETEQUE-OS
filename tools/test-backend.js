@@ -70,7 +70,7 @@ async function run() {
   assert.equal(preflight.status, 204);
   assert.equal(preflight.headers.get('access-control-allow-origin'), 'http://localhost:5173');
   assert.match(preflight.headers.get('access-control-allow-methods'), /DELETE/);
-  assert.equal((await request('/api/config')).body.whatsappInternational, '51912266950');
+  assert.equal((await request('/api/config')).body.whatsappInternational, '51960665634');
   assert.ok((await request('/api/catalog')).body.length > 0);
 
   // 6. Autenticación: usuarios, PIN heredado desactivado por defecto, verify y logout

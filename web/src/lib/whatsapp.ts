@@ -2,9 +2,16 @@ import { siteConfig } from '../config/site';
 import { formatMoney, roundMoney } from './money';
 import type { OrderDetails } from './orderApi';
 
-/** Enlace universal de WhatsApp (funciona en celular y en escritorio). */
-export function buildWhatsAppUrl(text: string): string {
-  return `https://wa.me/${siteConfig.whatsappInternational}?text=${encodeURIComponent(text)}`;
+// wa.me cambia los emojis (fuera del plano básico de Unicode, como 🛵) por "�" al redirigir: se quitan del texto.
+// El código del pedido, los acentos, la ñ, ¿, S/ y símbolos como ✓ llegan intactos.
+export function whatsAppSafeText(text: string): string {
+  return text.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, '').replace(/\uFE0F/g, '').replace(/^[ \t]+/gm, '').replace(/[ \t]{2,}/g, ' ');
+}
+
+/** Enlace universal de WhatsApp (funciona en celular y en escritorio). Sin texto abre el chat vacío. */
+export function buildWhatsAppUrl(text = ''): string {
+  const base = `https://wa.me/${siteConfig.whatsappInternational}`;
+  return text ? `${base}?text=${encodeURIComponent(whatsAppSafeText(text))}` : base;
 }
 
 export function openWhatsApp(text: string): void {

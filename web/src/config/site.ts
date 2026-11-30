@@ -1,10 +1,11 @@
-// Datos del negocio. Todo lo que aparece en la web sale de aquí.
+// Datos del negocio. Todo lo que aparece en la web sale de aquí. El WhatsApp se toma además de la
+// configuración de la API al cargar (lib/businessConfig.ts), que es la misma del panel y del bot.
 // Los campos marcados "confirmar" deben validarse con Retequeños antes de publicar.
 export const siteConfig = {
   name: 'Retequeños',
   city: 'Tacna, Perú',
-  whatsappDisplay: '912 266 950',
-  whatsappInternational: '51912266950',
+  whatsappDisplay: '960 665 634',
+  whatsappInternational: '51960665634',
   instagram: '@retequenos',
   instagramUrl: 'https://www.instagram.com/retequenos', // confirmar
   facebook: 'Retequeños',

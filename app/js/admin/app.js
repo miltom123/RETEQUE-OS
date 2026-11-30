@@ -92,6 +92,8 @@ let adminStarted = false;
 window.startAdminApp = function() {
   if (adminStarted) { window.startOrderSync(); return; }
   adminStarted = true;
+  // Datos del negocio (WhatsApp, Yape…) desde la configuración de la API: los usa la comanda impresa
+  fetch('/api/config', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(c => { if (c) window.BUSINESS_CONFIG = c; }).catch(() => {});
   if (window.startOrderSync) window.startOrderSync();
   if (window.initAudioControls) window.initAudioControls();
   

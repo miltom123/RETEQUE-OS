@@ -111,7 +111,7 @@ async function runTests() {
   // 2. Fuente Única de Verdad: Configuración del Negocio
   await assert('Fuente Única de Verdad: GET /api/config devuelve datos oficiales unificados', async () => {
     const res = await request('GET', '/api/config');
-    if (res.status !== 200 || res.body.whatsappInternational !== '51912266950') {
+    if (res.status !== 200 || res.body.whatsappInternational !== '51960665634') {
       throw new Error(`Config inválida o teléfono desincronizado: ${JSON.stringify(res.body)}`);
     }
   });
@@ -185,8 +185,8 @@ async function runTests() {
     if (code.includes('51952741852')) {
       throw new Error('Aún existe el número erróneo 51952741852 en order.service.js');
     }
-    if (!code.includes('51912266950')) {
-      throw new Error('No se encontró el número oficial 51912266950 en order.service.js');
+    if (!code.includes('51960665634')) {
+      throw new Error('No se encontró el número oficial 51960665634 en order.service.js');
     }
   });
 
@@ -269,13 +269,13 @@ async function runTests() {
   });
 
   // 16. Consistencia: Teléfono Oficial en Comanda Térmica
-  await assert('Consistencia [CONFIG-01]: Comanda térmica en kanban.module.js imprime teléfono oficial 51912266950', async () => {
+  await assert('Consistencia [CONFIG-01]: Comanda térmica en kanban.module.js imprime el teléfono de la configuración del negocio', async () => {
     const kanbanCode = fs.readFileSync(path.resolve(__dirname, '..', 'app', 'js', 'admin', 'modules', 'kanban.module.js'), 'utf8');
     if (kanbanCode.includes('+51 952 000 111')) {
       throw new Error('Aún existe el número antiguo "+51 952 000 111" en kanban.module.js');
     }
-    if (!kanbanCode.includes('51 912 266 950')) {
-      throw new Error('No se encontró el número oficial "51 912 266 950" en kanban.module.js');
+    if (!kanbanCode.includes('businessWhatsappLabel()') || !kanbanCode.includes('51960665634') || kanbanCode.includes('912 266 950')) {
+      throw new Error('La comanda de kanban.module.js no toma el WhatsApp de la configuración del negocio');
     }
   });
 

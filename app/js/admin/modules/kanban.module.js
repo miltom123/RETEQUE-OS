@@ -37,6 +37,12 @@
     function isOrderDelayed(ord) {
       return (ord.status === 'new' || ord.status === 'kitchen') && (ord.isDelayed || minutesInStatus(ord) >= 20);
     }
+    // WhatsApp del negocio para la comanda: sale de la configuración de la API (51 + 9 dígitos)
+    function businessWhatsappLabel() {
+      const intl = String((window.BUSINESS_CONFIG && window.BUSINESS_CONFIG.whatsappInternational) || '51960665634');
+      return /^51\d{9}$/.test(intl) ? '+51 ' + intl.slice(2).replace(/^(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3') : '+51 960 665 634';
+    }
+
     function scheduleLabel(ord) {
       if (!ord.scheduledFor) return '';
       return new Date(ord.scheduledFor).toLocaleString('es-PE', { timeZone: 'America/Lima', weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -616,7 +622,9 @@ ${cobro}`;
       // Se envía al motorizado elegido (mensaje privado), nunca al grupo: lleva datos del cliente (RNF-03)
       const select = document.getElementById('dispatch-driver-select');
       const driver = DRIVERS.find(d => d.id === (select ? select.value : (ord.dispatch && ord.dispatch.driverId)));
-      const url = `https://wa.me/${driver ? '51' + driver.phone : ''}?text=${encodeURIComponent(msg)}`;
+      // wa.me cambia los emojis por "�" al redirigir: se quitan; el código y los acentos llegan intactos
+      const safe = msg.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, '').replace(/\uFE0F/g, '').replace(/^[ \t]+/gm, '');
+      const url = `https://wa.me/${driver ? '51' + driver.phone : ''}?text=${encodeURIComponent(safe)}`;
       window.open(url, '_blank');
       showToast(`📲 Comanda ${ord.id} preparada para WhatsApp`);
     }
@@ -703,7 +711,7 @@ ${cobro}`;
           <div class="ticket-footer">
             <div>********************************</div>
             <div>¡GRACIAS POR SU PREFERENCIA!</div>
-            <div>Tacna, Perú · WhatsApp: +51 912 266 950</div>
+            <div>Tacna, Perú · WhatsApp: ${escapeHtml(businessWhatsappLabel())}</div>
             <div>********************************</div>
           </div>
         </div>

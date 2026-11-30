@@ -5,7 +5,7 @@ echo ======================================================
 echo RETEQUENOS OS - EJECUTANDO PRUEBAS DEL SISTEMA
 echo ======================================================
 set RTQ_FAIL=0
-for %%T in (test-system test-backend test-access test-pricing test-web-orders test-reports test-requirements test-initial-staff test-migration test-mobile-frontend) do (
+for %%T in (test-system test-backend test-access test-pricing test-web-orders test-reports test-requirements test-initial-staff test-migration test-mobile-frontend test-whatsapp-links) do (
   echo.
   echo --- %%T
   call "tools\node.cmd" "tools\%%T.js" || set RTQ_FAIL=1

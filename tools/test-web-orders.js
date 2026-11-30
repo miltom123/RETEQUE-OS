@@ -52,7 +52,7 @@ async function run() {
   assert.match(created.body.code, /^RTQ-[0-9A-F]{12}$/);
   assert.equal(created.body.status, 'pending_confirmation');
   assert.equal(created.body.total, 24, '27 + 2 de crema - 5 del cupón; el precio del navegador se ignora');
-  assert.match(created.body.whatsappUrl, new RegExp(`^https://wa\\.me/51912266950\\?text=.*${created.body.code}`));
+  assert.match(created.body.whatsappUrl, new RegExp(`^https://wa\\.me/51960665634\\?text=.*${created.body.code}`));
   const again = await a.order(cartA({ couponCode: 'BIENVENIDO10' }), 'clave-fija-0001');
   assert.equal(again.status, 201); assert.equal(again.body.code, created.body.code, 'Un reintento devuelve el mismo pedido');
   assert.equal((await a.order(cartA({ notes: 'otro' }), 'clave-fija-0001')).status, 409, 'La clave no sirve para otro pedido');
