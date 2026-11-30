@@ -109,7 +109,7 @@ async function run() {
   assert.match(system, /RECOMENDAR: antes de nombrar.*buscar_carta/, 'Las reglas exigen consultar la carta antes de recomendar un producto');
   assert.equal(ai.received[0].body.thinking.type, 'disabled', 'Sin modo thinking: gasta menos');
   const busqueda = JSON.parse(toolMsg.body.messages[toolMsg.body.messages.length - 1].content);
-  assert.ok(busqueda.coincidencias > busqueda.productos.length && /no digas «desde»/.test(busqueda.nota), 'Con la lista recortada se avisa que no afirme un «desde»');
+  assert.ok(busqueda.otros.length > 0 && busqueda.productos.length + busqueda.otros.length === busqueda.coincidencias && busqueda.otros.every(p => p.nombre && Number.isFinite(p.precio)), 'El modelo recibe el precio de todas las coincidencias, no solo de las 6 detalladas');
   assert.equal(JSON.parse(ai.received[0].body.messages[1].content).cliente_tiene_pedido, false, 'Sin pedido ligado el modelo lo sabe y no ofrece adicionales');
   assert.match(system, /cliente_tiene_pedido es false/, 'Las reglas prohíben ofrecer adicionales sin pedido');
 

@@ -185,19 +185,24 @@ function createAgent({ ai, repos, logger = console, now = Date.now, allow, confi
           const q = plain(args.consulta), cat = plain(args.categoria);
           const hits = products.filter(p => (!cat || plain(p.cat).includes(cat)) && (!q || plain(`${p.name} ${p.cat} ${p.qty}`).includes(q) || q.split(' ').every(w => plain(`${p.name} ${p.cat}`).includes(w))));
           const shown = hits.slice(0, 6);
+          // El resto va solo con nombre y precio: sin eso el modelo cree que el más barato es el de los 6 que ve
+          const rest = hits.slice(6, 26);
+          const seen = shown.length + rest.length;
           const o = p => (p.options || {});
+          // nota y otros van antes que productos: si el texto se recorta, se pierde detalle y no los precios
           return {
             categorias: [...new Set(products.map(p => p.cat))],
             coincidencias: hits.length,
+            nota: !hits.length ? 'No hay coincidencias; prueba con otra palabra o con una categoría.'
+              : hits.length > seen ? `Solo ves ${seen} de ${hits.length} coincidencias: no digas «desde» ni «el más barato»; da precios de productos concretos o busca algo más específico.`
+              : rest.length ? 'En «otros» están las demás coincidencias solo con nombre y precio; búscalas por su nombre para ver presentaciones y extras.' : undefined,
+            otros: rest.length ? rest.map(p => ({ nombre: p.name, precio: p.promo != null ? p.promo : p.price, disponible: p.stock !== false })) : undefined,
             productos: shown.map(p => ({
               id: p.id, nombre: p.name, categoria: p.cat, precio: p.promo != null ? p.promo : p.price, tamano: p.qty, disponible: p.stock !== false,
               presentaciones: (o(p).presentations || []).slice(0, 6).map(x => ({ id: x.id, etiqueta: x.label, precio: x.price != null ? x.price : (p.promo != null ? p.promo : p.price) })),
               extras: (o(p).extras || []).slice(0, 8).map(x => ({ id: x.id, etiqueta: x.label, precio: x.price })),
               bebidas: (o(p).drinks || []).slice(0, 8).map(x => ({ id: x.id, etiqueta: x.label, recargo: x.price })),
             })),
-            // Con la lista recortada el modelo no ve el producto más barato: que no afirme un «desde»
-            nota: !hits.length ? 'No hay coincidencias; prueba con otra palabra o con una categoría.'
-              : hits.length > shown.length ? `Solo ves ${shown.length} de ${hits.length} coincidencias: no digas «desde» ni «el más barato»; da precios de productos concretos o busca algo más específico.` : undefined,
           };
         }
         case 'info_negocio': {
@@ -270,7 +275,7 @@ function createAgent({ ai, repos, logger = console, now = Date.now, allow, confi
         for (const call of toolCalls) {
           const result = await runTool(call, ctx, flags);
           collectAmounts(allowed, result);
-          messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(result).slice(0, 3500) });
+          messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(result).slice(0, 5500) });
         }
         continue;
       }
