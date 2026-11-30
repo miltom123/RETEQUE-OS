@@ -18,8 +18,8 @@ El código está en `tools/backend/agent.js` (plantillas de conversación), `too
 
 | Plantilla | Cuándo se activa | Datos que recibe | Respuesta | Deriva a asesor |
 |---|---|---|---|---|
-| Carta | "pásame la carta", "¿tienen menú?", "¿qué venden?", "catálogo" (sin código ni captura y sin hablar de un pedido) | Ninguno | "Aquí tienes nuestra carta 2026…" con el PDF oficial adjunto; si WAHA no puede adjuntarlo, el enlace público | No |
-| Ayuda | El cliente saluda o pregunta algo y la IA está apagada o falla, sin pedido ligado | Ninguno | Cómo pedir en la web y enviar el código RTQ-…; ofrece escribir "asesor" | Ofrece la opción |
+| Carta | "pásame la carta", "¿tienen menú?", "¿qué venden?", "catálogo" (sin código ni captura y sin hablar de un pedido) | Ninguno | "¡Con mucho gusto! Aquí tienes nuestra carta 2026…" con el PDF oficial adjunto; si WAHA no puede adjuntarlo, el enlace público | No |
+| Ayuda | El cliente saluda o pregunta algo y la IA está apagada o falla, sin pedido ligado | Ninguno | Saluda, agradece por escribir, explica cómo pedir en la web y enviar el código RTQ-…; ofrece escribir "asesor" | Ofrece la opción |
 | Confirmación | Mensaje con un código RTQ-… válido | Código, total, forma de pago, nombre de pila, productos y (si es Yape/Plin) número y titular de Yape | "¡Listo, Ana! Pedido RTQ-… por S/ …" o, si falta el pago digital, a dónde pagar y que envíe la captura | No |
 | Código no válido | Código que no existe, anulado o vencido | Código | Pide revisar el código o hacer un pedido nuevo | Si la IA lo decide (no puede resolverlo) |
 | Estados del pedido | Caja mueve el pedido a cocina, reparto, entregado o anulado | Código, estado y modalidad | "Tu pedido RTQ-… ya está en cocina", "…va en camino", "…fue entregado / está listo para recoger", "…fue anulado" | No |
@@ -40,6 +40,7 @@ Las decisiones (confirmar el pedido, guardar la captura, pasar a "Nuevos") las h
 
 - Las reglas del asistente, la dirección, el horario y el Yape del negocio.
 - El texto del cliente como dato (`mensaje_del_cliente`), hasta 500 caracteres, y los últimos 8 mensajes de la conversación.
+- Para el saludo: si es el primer mensaje de la conversación (`primer_mensaje`) y el nombre de pila del cliente (`nombre_cliente`, tomado del pedido o del perfil de WhatsApp, solo si son letras). Con eso el bot da la bienvenida una sola vez y con tono cálido.
 - Lo que el sistema hizo con el mensaje (`eventos_del_sistema`): código, total y forma de pago.
 - Los resultados de las herramientas: carta (hasta 6 productos), estado y productos del pedido, cotizaciones.
 - No se envían el celular, el apellido, la dirección de entrega ni la ubicación del cliente.

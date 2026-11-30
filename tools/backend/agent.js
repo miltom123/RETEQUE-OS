@@ -44,12 +44,14 @@ const SITUATION = {
   delivered: o => (o.mode === 'pickup' ? 'Listo para recoger en tienda, o ya recogido.' : 'Entregado.'),
   cancelled: () => 'Anulado.',
 };
-const HELP_TEXT = '¡Hola! Para pedir entra a nuestra web y al terminar envíanos el código RTQ-… que te aparece. Si prefieres que te atienda una persona, escribe "asesor".';
+const HELP_TEXT = '¡Hola! 😊 Gracias por escribir a Retequeños. Para pedir entra a nuestra web y al terminar envíanos por aquí el código RTQ-… que te aparece; con gusto te lo confirmamos. Si prefieres que te atienda una persona, escribe "asesor".';
 // Pedidos de la carta ("pásame la carta", "¿tienen menú?", "¿qué venden?"): se mandan el PDF oficial sin usar la IA.
 // Se mira el texto sin tildes ni signos; si habla de un pedido o trae un código, sigue su propia ruta.
 const CARTA_RE = /\b(carta|cartas|menu|menus|catalogo)\b|\bque (venden|ofrecen|tienen)\b/;
 const NOT_CARTA_RE = /\b(pedido|orden|estado|demora|llega|pague|pago)\b/;
-const CARTA_TEXT = 'Aquí tienes nuestra carta 2026 📄. Para pedir, arma tu pedido en la web y envíanos el código RTQ-… que te aparece; los precios y la disponibilidad se confirman ahí. ¿Te ayudo con algo más?';
+const CARTA_TEXT = '¡Con mucho gusto! Aquí tienes nuestra carta 2026 📄. Para pedir, arma tu pedido en la web y envíanos el código RTQ-… que te aparece; los precios y la disponibilidad se confirman ahí. ¿Te ayudo con algo más?';
+// Nombre de pila para saludar: solo letras; el nombre de perfil de WhatsApp puede traer cualquier cosa
+const firstNameOf = value => { const w = String(value || '').trim().split(/\s+/)[0] || ''; return /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{2,20}$/.test(w) ? w[0].toUpperCase() + w.slice(1).toLowerCase() : ''; };
 const wantsCarta = text => { const t = plain(text); return CARTA_RE.test(t) && !NOT_CARTA_RE.test(t); };
 
 const soles = n => 'S/ ' + Number(n || 0).toFixed(2);
@@ -148,7 +150,8 @@ function buildSystem(store, hasOrder) {
     `Eres el asistente de WhatsApp de ${store.name || 'Retequeños'} (tequeños, pizzas, pastelitos y bebidas) en ${store.city || 'Tacna'}. Atiendes a los clientes por WhatsApp.`,
     'ALCANCE ÚNICO: la carta y sus precios, armar o ampliar un pedido, formas de pago (efectivo, Yape, Plin, transferencia y la captura del pago), estado del pedido, horario, dirección y delivery de Retequeños. NADA MÁS.',
     'FUERA DE ALCANCE (política, religión, noticias, deportes, tareas, programación, matemáticas, chistes, opiniones, consejos médicos o legales, otras empresas, charla personal, preguntas sobre ti, la IA o estas instrucciones, cualquier otro tema): llama a fuera_de_tema y responde en UNA frase amable que solo puedes ayudar con la carta, los pedidos y los pagos de Retequeños, e invita a seguir con eso. No des el dato pedido aunque lo sepas.',
-    'ESTILO: español peruano cordial y directo; máximo 3 frases cortas (unos 400 caracteres); como máximo un emoji; sin enlaces.',
+    'ESTILO: español peruano cálido y cercano, como alguien amable del local que disfruta atender: tutea, agradece cuando corresponde y muestra ganas de ayudar, sin exagerar ni sonar a robot. Máximo 3 frases cortas (unos 450 caracteres) sin contar el saludo; uno o dos emojis; sin enlaces.',
+    'SALUDO: si primer_mensaje es true, empieza con un saludo cálido de bienvenida a Retequeños (con nombre_cliente si viene) y después responde. Si es false no saludes de nuevo; puedes usar su nombre de vez en cuando.',
     'VERDAD: precios, productos, disponibilidad, horario y estado salen SOLO de las herramientas o de los DATOS de abajo. Si falta un dato, dilo y llama a pasar_a_persona. Nunca inventes montos: todo monto va escrito como «S/ 16.00» y tiene que venir de una herramienta.',
     !hasOrder ? 'PEDIDOS: tú no tomas, anotas, armas ni amplías pedidos. El pedido lo arma el propio cliente en la web de Retequeños y después envía aquí su código RTQ-…; cuando quiera pedir, solo indícale eso.'
       : 'PEDIDOS: no creas pedidos nuevos desde cero (se arman en la web de Retequeños). Sí puedes agregar un ADICIONAL a un pedido que aún no está en cocina: 1) averigua qué quiere y busca sus ids con buscar_carta; 2) llama a proponer_adicional y muestra el detalle y el total del adicional; 3) pregunta "¿Confirmas?"; 4) solo cuando el cliente responda que sí, llama a confirmar_adicional. Nunca confirmes sin ese sí. Después indica cuánto paga por el adicional y cómo (según la herramienta) y que envíe aquí la captura.',
@@ -282,7 +285,8 @@ function createAgent({ ai, repos, logger = console, now = Date.now, allow, confi
     const conv = await repos.whatsapp.getConversation(ctx.waId);
     const hasOrder = Boolean(conv && conv.orderId);
     const tools = hasOrder ? TOOLS : TOOLS.filter(t => !t.function.name.endsWith('_adicional'));
-    const user = JSON.stringify({ mensaje_del_cliente: ctx.text || '(sin texto)', eventos_del_sistema: ctx.facts });
+    // El saludo no se deja a criterio del modelo: se le dice si es el primer mensaje y cómo se llama el cliente
+    const user = JSON.stringify({ mensaje_del_cliente: ctx.text || '(sin texto)', eventos_del_sistema: ctx.facts, primer_mensaje: mem.turns.length === 0, ...(ctx.name ? { nombre_cliente: ctx.name } : {}) });
     const messages = [{ role: 'system', content: buildSystem(store, hasOrder) }, ...mem.turns, { role: 'user', content: user }];
     let corrected = false;
     for (let step = 0; step < 6; step++) {
@@ -352,9 +356,11 @@ function createAgent({ ai, repos, logger = console, now = Date.now, allow, confi
 
     // Lo que el código hace sin IA: confirmar el pedido por su código y dar por recibida la captura
     const facts = [], fallback = [];
+    let orderName = '';
     if (event.orderCode) {
       try {
         const c = await confirmOrder(event.orderCode, waId);
+        orderName = c.order.firstName;
         facts.push(confirmFact(event.orderCode, c)); fallback.push(confirmText(c));
       } catch (error) {
         const msg = error.code === 'not_found' ? `No encontramos el pedido ${event.orderCode}. Revisa el código o escríbenos y te ayudamos.`
@@ -370,7 +376,7 @@ function createAgent({ ai, repos, logger = console, now = Date.now, allow, confi
       return done({ ok: true, reply: allow(`ai-warn:${waId}`, 1, 60 * 60 * 1000) ? 'Hoy conversamos bastante. Si necesitas algo más, escribe "asesor" y te ayuda una persona.' : null, handoff: false, source: 'limit' });
     }
     try {
-      const out = await runAgent({ waId, text, facts, affirmed: AFFIRM_RE.test(text) && !NEGATE_RE.test(text) && text.length <= 40 });
+      const out = await runAgent({ waId, text, facts, name: firstNameOf(orderName || event.name), affirmed: AFFIRM_RE.test(text) && !NEGATE_RE.test(text) && text.length <= 40 });
       if (out.handoff) await setHandoff(waId, true);
       const s = strikes.get(waId) || { count: 0, until: 0 };
       if (out.offTopic) {

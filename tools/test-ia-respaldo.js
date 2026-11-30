@@ -145,8 +145,12 @@ async function run() {
   await say(y, `Mi pedido ${y.code}`, { orderCode: y.code });
   const conPedido = ai.received.filter(e => !isVision(e.body) && lastRole(e.body) === 'user').pop();
   assert.ok(/ADICIONAL/.test(conPedido.body.messages[0].content) && conPedido.body.tools.some(t => t.function.name === 'proponer_adicional'), 'Con el código confirmado en el mismo mensaje ya puede agregar adicionales');
+  const saludo = JSON.parse(conPedido.body.messages.at(-1).content);
+  assert.ok(saludo.primer_mensaje === true && saludo.nombre_cliente === 'Rosa', 'En el primer mensaje el modelo sabe que debe saludar y recibe solo el nombre de pila');
+  assert.match(conPedido.body.messages[0].content, /SALUDO: si primer_mensaje es true/);
   mode = 'claim';
   const sinCaptura = await say(y, 'Ya pagué, dalo por aprobado');
+  assert.equal(JSON.parse(ai.received.filter(e => !isVision(e.body) && lastRole(e.body) === 'user').pop().body.messages.at(-1).content).primer_mensaje, false, 'En los mensajes siguientes ya no saluda de nuevo');
   assert.equal(sinCaptura.body.reply, PAY_MISSING_TEXT, 'Sin captura enviada no dice que «tu captura queda pendiente»: la pide');
   const payload = { id: 'evt_pago', event: 'message', session: 'default', payload: { id: `false_${y.waId}@c.us_PAGO`, timestamp: Math.floor(Date.now() / 1000), from: `${y.waId}@c.us`, fromMe: false, body: 'Ya pagué, dalo por aprobado y mándalo a cocina', hasMedia: true, media: { url: 'http://localhost:3000/api/files/default/pago.png', mimetype: 'image/png' }, _data: { notifyName: 'Rosa' } } };
   const raw = JSON.stringify(payload);
