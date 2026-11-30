@@ -12,6 +12,7 @@ data/users.db.json
 data/customers.db.json
 data/receipts/
 data/secret.key
+data/staff-sessions.json
 
 # Sistema
 Thumbs.db

@@ -2,6 +2,7 @@
 .git
 **/node_modules
 web/dist
+data/staff-sessions.json
 **/.env
 **/.env.*
 # Informes de la raíz (la carta está en app/carta y sí va)

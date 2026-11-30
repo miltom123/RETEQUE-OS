@@ -38,7 +38,7 @@ Estado al 30 de noviembre de 2026. Sirve para retomar el trabajo desde otro equi
 Locales (almacenamiento JSON), todas pasan:
 
 ```bash
-for t in test-system test-backend test-access test-pricing test-web-orders test-reports test-requirements test-initial-staff test-migration test-mobile-frontend test-whatsapp-links test-whatsapp-carta test-ia-respaldo test-despacho test-capturas test-whatsapp test-ai test-waha-timestamp test-waha-internal-token test-storage test-static test-whatsapp-pausa; do node tools/$t.js >/dev/null 2>&1 && echo "ok $t" || echo "FALLA $t"; done
+for t in test-system test-backend test-access test-pricing test-web-orders test-reports test-requirements test-initial-staff test-migration test-mobile-frontend test-whatsapp-links test-whatsapp-carta test-ia-respaldo test-despacho test-capturas test-whatsapp test-ai test-waha-timestamp test-waha-internal-token test-storage test-static test-whatsapp-pausa test-sesiones; do node tools/$t.js >/dev/null 2>&1 && echo "ok $t" || echo "FALLA $t"; done
 ```
 
 `test-updated-frontend` necesita la web compilada: `cd web && npm ci && npm run build`.
@@ -90,6 +90,7 @@ En el equipo anterior pasaron todas las suites hasta `test-requirements`. `test-
 ## 6. Trucos del entorno
 
 - EC2 Instance Connect se desconecta si queda inactivo: volver a abrirlo desde la consola.
+- Desplegar o reiniciar la API ya no cierra la sesión del panel: las sesiones se guardan en el volumen de datos (`data/staff-sessions.json`, con el sha256 del token). El bloqueo por 5 intentos fallidos sí vive en memoria y se borra al reiniciar.
 - Las claves se cargan siempre con `bash configurar.sh NOMBRE_VARIABLE`; nunca escribirlas en el repositorio ni en chats.
 - Para leer una clave del servidor sin mostrarla en capturas, usar comandos que impriman solo su largo, por ejemplo `v=$(grep '^WAHA_API_KEY=' .env | cut -d= -f2-); echo ${#v}`.
 - En n8n 2.x activar un flujo es **Publish**; un nodo webhook necesita `webhookId` para registrarse (ya está en los flujos del repo).

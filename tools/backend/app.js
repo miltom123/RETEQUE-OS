@@ -86,7 +86,8 @@ function createApp(options = {}) {
   const auth = createAuth({
     usersRepo: repos.users,
     adminPin: options.adminPin || '2026',
-    legacyPinEnabled: Boolean(options.legacyPinEnabled)
+    legacyPinEnabled: Boolean(options.legacyPinEnabled),
+    sessionsFile: path.join(paths.dataDir, 'staff-sessions.json')
   });
   const deps = {
     repos, auth, logger, paths,
