@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App Android de Retequeños: muestra la app del cliente (/app) servida por la API. No guarda pedidos por su cuenta. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="pe.retequenos.app"
+    android:versionCode="1"
+    android:versionName="1.0">
+
+    <!-- targetSdk 34: con 35 el sistema dibuja la página debajo de la barra de estado -->
+    <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Ubicación: solo para marcar la dirección de entrega en el mapa, y se pide en ese momento -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:usesCleartextTraffic="false">
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
