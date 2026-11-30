@@ -16,7 +16,8 @@
         "path": "rtq-whatsapp",
         "responseMode": "onReceived",
         "options": {}
-      }
+      },
+      "webhookId": "rtq-whatsapp"
     },
     {
       "id": "rtq-wa-2",

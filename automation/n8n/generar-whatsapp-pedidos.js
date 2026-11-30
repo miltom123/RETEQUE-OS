@@ -23,7 +23,8 @@ const post = (name, route, jsonBody, position, extra = {}, options = {}) => node
 const equals = (left, right, id) => ({ id, leftValue: left, rightValue: right, operator: { type: 'string', operation: 'equals' } });
 const condition = (conditions, combinator = 'and') => ({ conditions: { options: { caseSensitive: true, typeValidation: 'loose' }, conditions, combinator }, options: {} });
 
-node('Evento RETEQUE-OS', 'webhook', 2, { httpMethod: 'POST', path: 'rtq-whatsapp', responseMode: 'onReceived', options: {} }, [0, 300]);
+// webhookId fijo: sin él, n8n deja el flujo activo pero no registra la URL de producción del webhook
+node('Evento RETEQUE-OS', 'webhook', 2, { httpMethod: 'POST', path: 'rtq-whatsapp', responseMode: 'onReceived', options: {} }, [0, 300], { webhookId: 'rtq-whatsapp' });
 node('Token válido', 'if', 2, condition([equals('={{ $json.headers["x-rtq-token"] }}', '={{ $env.RTQ_N8N_TOKEN }}', 't1')]), [220, 300]);
 node('Tipo de evento', 'switch', 3, { rules: { values: [
   { conditions: condition([equals('={{ $json.body.event }}', 'whatsapp.message_received', 's1')]).conditions, renameOutput: true, outputKey: 'Mensaje' },
