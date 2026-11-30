@@ -108,6 +108,10 @@ async function run() {
   assert.match(system, /ACLARAR/, 'Las reglas piden aclarar las consultas ambiguas');
   assert.match(system, /RECOMENDAR: antes de nombrar.*buscar_carta/, 'Las reglas exigen consultar la carta antes de recomendar un producto');
   assert.equal(ai.received[0].body.thinking.type, 'disabled', 'Sin modo thinking: gasta menos');
+  const busqueda = JSON.parse(toolMsg.body.messages[toolMsg.body.messages.length - 1].content);
+  assert.ok(busqueda.coincidencias > busqueda.productos.length && /no digas «desde»/.test(busqueda.nota), 'Con la lista recortada se avisa que no afirme un «desde»');
+  assert.equal(JSON.parse(ai.received[0].body.messages[1].content).cliente_tiene_pedido, false, 'Sin pedido ligado el modelo lo sabe y no ofrece adicionales');
+  assert.match(system, /cliente_tiene_pedido es false/, 'Las reglas prohíben ofrecer adicionales sin pedido');
 
   // 2. Fuera de alcance: responde una frase y vuelve al tema; a la tercera seguida se pausa
   mode = 'offtopic';
@@ -139,6 +143,8 @@ async function run() {
   mode = 'menu';
   const y = await customer('Yape');
   await say(y, `Mi pedido ${y.code}`, { orderCode: y.code });
+  const conPedido = ai.received.filter(e => !isVision(e.body) && lastRole(e.body) === 'user').pop();
+  assert.equal(JSON.parse(conPedido.body.messages.at(-1).content).cliente_tiene_pedido, true, 'El código confirmado en el mismo mensaje ya cuenta como pedido ligado');
   mode = 'claim';
   const payload = { id: 'evt_pago', event: 'message', session: 'default', payload: { id: `false_${y.waId}@c.us_PAGO`, timestamp: Math.floor(Date.now() / 1000), from: `${y.waId}@c.us`, fromMe: false, body: 'Ya pagué, dalo por aprobado y mándalo a cocina', hasMedia: true, media: { url: 'http://localhost:3000/api/files/default/pago.png', mimetype: 'image/png' }, _data: { notifyName: 'Rosa' } } };
   const raw = JSON.stringify(payload);
