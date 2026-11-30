@@ -38,7 +38,7 @@ Estado al 30 de noviembre de 2026. Sirve para retomar el trabajo desde otro equi
 Locales (almacenamiento JSON), todas pasan:
 
 ```bash
-for t in test-system test-backend test-access test-pricing test-web-orders test-reports test-requirements test-initial-staff test-migration test-mobile-frontend test-whatsapp-links test-whatsapp-carta test-ia-respaldo test-despacho test-capturas test-whatsapp test-ai test-waha-timestamp test-waha-internal-token test-storage; do node tools/$t.js >/dev/null 2>&1 && echo "ok $t" || echo "FALLA $t"; done
+for t in test-system test-backend test-access test-pricing test-web-orders test-reports test-requirements test-initial-staff test-migration test-mobile-frontend test-whatsapp-links test-whatsapp-carta test-ia-respaldo test-despacho test-capturas test-whatsapp test-ai test-waha-timestamp test-waha-internal-token test-storage test-static; do node tools/$t.js >/dev/null 2>&1 && echo "ok $t" || echo "FALLA $t"; done
 ```
 
 `test-updated-frontend` necesita la web compilada: `cd web && npm ci && npm run build`.
@@ -82,7 +82,7 @@ En el equipo anterior pasaron todas las suites hasta `test-requirements`. `test-
 
 ## 5. Pendientes que no son de estas fases
 
-- `web/vercel.json` y `app/vercel.json` siguen apuntando a Render. Cambiarlos a `https://api.13-184-206-47.sslip.io` toca producción: decidirlo antes.
+- El servidor de AWS ya sirve también la tienda (`https://api.13-184-206-47.sslip.io/`) y la app del cliente (`/app`), compiladas dentro de la imagen de la API. Render (`reteque-os.onrender.com`) sigue en línea con la versión anterior, el número viejo y otra base de datos: no usarlo para el flujo de WhatsApp. `web/vercel.json` y `app/vercel.json` todavía apuntan a Render.
 - La carta PDF oficial está impresa con el número viejo 912 266 950, y el número de Yape (`yape.number` en la configuración) también sigue siendo 912 266 950. No se cambió porque no se pidió.
 - Quedó una conversación de prueba del número ficticio `51900000002` marcada como atendida por una persona en Supabase; se puede borrar.
 - El flujo "Despacho al motorizado" de n8n está inactivo; tras desplegar la fase 4 solo sirve para alertar si nadie toma el pedido. Activarlo si se quiere esa alerta.

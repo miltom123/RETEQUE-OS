@@ -29,6 +29,17 @@ function serveStatic({ res, pathname }, { paths }) {
     rootDir = appDir;
     const safePath = path.normalize(pathname).replace(/^(\.\.[\/\\])+/, '');
     filePath = path.join(appDir, safePath);
+    // Lo que no es del panel se busca en la tienda: sus archivos sueltos (manifest, robots) y sus páginas
+    // (/pastelitos, /pizzas…), que daban 404 al abrir el enlace directo o recargar. Las rutas de la API
+    // quedan fuera: una ruta inexistente debe seguir respondiendo 404 y no la página de la tienda.
+    if (!fs.existsSync(filePath) && fs.existsSync(webDist) && !/^\/(api|webhooks)(\/|$)/.test(pathname)) {
+      const webFile = path.join(webDist, safePath);
+      const isFile = fs.existsSync(webFile) && !fs.statSync(webFile).isDirectory();
+      if (isFile || !path.extname(pathname)) {
+        rootDir = webDist;
+        filePath = isFile ? webFile : path.join(webDist, 'index.html');
+      }
+    }
   }
 
   // Verificación estricta contra Path Traversal

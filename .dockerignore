@@ -1,0 +1,8 @@
+# Fuera del contexto de construcción: nada de esto va en la imagen y los .env traen claves
+.git
+**/node_modules
+web/dist
+**/.env
+**/.env.*
+# Informes de la raíz (la carta está en app/carta y sí va)
+*.pdf
