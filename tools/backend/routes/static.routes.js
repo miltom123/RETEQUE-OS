@@ -80,6 +80,7 @@ function serveStatic({ res, pathname }, { paths }) {
       'Content-Type': contentType,
       'Content-Length': content.length,
       'X-Content-Type-Options': 'nosniff',
+      ...(ext === '.apk' ? { 'Content-Disposition': 'attachment; filename="Retequenos.apk"' } : {}),
       'Cache-Control': ext === '.html' ? 'no-cache, must-revalidate' : 'public, max-age=3600'
     });
     res.end(content);

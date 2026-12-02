@@ -52,7 +52,8 @@ const MIME_TYPES = {
   '.woff2': 'font/woff2',
   '.ttf': 'font/ttf',
   '.txt': 'text/plain; charset=UTF-8',
-  '.pdf': 'application/pdf'
+  '.pdf': 'application/pdf',
+  '.apk': 'application/vnd.android.package-archive'
 };
 
 module.exports = { ROOT_DIR, resolvePaths, parseArgs, MIME_TYPES };
