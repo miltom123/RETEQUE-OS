@@ -314,7 +314,10 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
     let fresh = 0;
     for (const message of messages) {
       if (!message.waId) message.waId = await phoneOfLid(message.lid);
-      if (!message.waId) { logger.warn('[WHATSAPP] Mensaje con @lid sin celular conocido; se ignora.'); continue; }
+      // Cliente con el número oculto en WhatsApp: llega solo con su identificador interno (@lid). La conversación usa ese
+      // identificador y la respuesta se manda a ese mismo chat, así que el bot lo atiende igual que a cualquiera.
+      if (!message.waId && message.lid && WA_ID_RE.test(message.lid)) { message.waId = message.lid; message.chatId = `${message.lid}@lid`; }
+      if (!message.waId) { logger.warn('[WHATSAPP] Mensaje con @lid de más de 15 dígitos y sin celular conocido; se ignora.'); continue; }
       const isNew = await repos.whatsapp.recordInbound(message);
       if (!isNew) continue; // WAHA reintenta: cada mensaje se procesa una sola vez
       // Con la pausa vigente no se mueve lastInboundAt (de ahí se cuenta el vencimiento): repetir el mensaje no la
@@ -337,6 +340,7 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
         orderCode: findOrderCode(message.text),
         handoff: paused,
         activeOrderId: (receipt && receipt.orderId) || conversation.orderId || null,
+        ...(message.chatId ? { chatId: message.chatId } : {}),
         ...(receipt ? { receipt } : {}),
       });
       if (!delivered && config.canNotify) {
@@ -453,7 +457,7 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
    */
   async function send({ waId, chatId, text, orderId, idempotencyKey, attachment }) {
     const target = chatId ? String(chatId) : `${waId}@c.us`;
-    if (chatId ? !/^[0-9]{8,30}(-[0-9]{6,20})?@(g\.us|c\.us)$/.test(target) : !WA_ID_RE.test(String(waId || ''))) throw new WhatsAppError('Número de WhatsApp inválido.');
+    if (chatId ? !/^[0-9]{8,30}(-[0-9]{6,20})?@(g\.us|c\.us|lid)$/.test(target) : !WA_ID_RE.test(String(waId || ''))) throw new WhatsAppError('Número de WhatsApp inválido.');
     const key = String(idempotencyKey || '');
     // Acepta "@" porque las respuestas se identifican con el id del mensaje de WAHA (false_519...@c.us_3EB0...)
     if (!/^[A-Za-z0-9._:@-]{8,120}$/.test(key)) throw new WhatsAppError('Falta idempotencyKey (8 a 120 caracteres).');

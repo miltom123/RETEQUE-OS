@@ -69,7 +69,7 @@ La API también responde `GET /api/internal/whatsapp/status` (con `x-rtq-token`)
 - Si n8n no responde, la API contesta 500 para que WAHA reintente y el mensaje se procesa entonces; confirmar el pedido y enviar son idempotentes.
 - Los mensajes que envía el propio número (`fromMe`), los grupos, estados y canales se ignoran: no hay bucles ni pedidos duplicados.
 - Si WAHA no responde o la sesión no está vinculada, el envío da error 502 y n8n lo reintenta; nada queda registrado como enviado.
-- Si el remitente llega como `@lid`, la API busca su celular en WAHA (`GET /api/{session}/lids/{lid}`); si no se conoce, el mensaje se ignora con un aviso en el registro.
+- Si el remitente llega como `@lid` (clientes que ocultan su número en WhatsApp), la API busca su celular en WAHA (`GET /api/{session}/lids/{lid}`). Si WAHA no lo sabe, **el cliente se atiende igual**: la conversación usa el identificador `@lid` como id, n8n recibe `chatId` (`<lid>@lid`) y la respuesta sale a ese mismo chat. El pedido de la web queda confirmado por su código; como el chat no trae celular, caja ve el aviso "el WhatsApp no coincide con el celular del pedido". Los avisos de cambio de estado se mandan al celular que el cliente escribió en la web.
 
 ## 4b. La carta por WhatsApp
 

@@ -223,7 +223,22 @@ async function run() {
   assert.ok(waha.received.some(e => e.url === '/api/default/lids/99887766554433' && e.headers['x-api-key'] === WAHA_KEY));
   lidPhone = '';
   assert.equal((await webhook(lidMessage('false_lid_2'))).status, 200);
-  assert.equal(events().length, beforeLid + 1, 'Un @lid sin celular conocido no genera eventos');
+  // Número oculto en WhatsApp: sin celular conocido el cliente igual se atiende, con su identificador como conversación
+  const hiddenEvents = n8n.received.filter(e => e.body.chatId === '99887766554433@lid');
+  assert.equal(hiddenEvents.length, 1, 'Un @lid sin celular conocido también se atiende');
+  assert.equal(events().length, beforeLid + 1, 'El evento del número oculto va con su propio identificador');
+  const hidden = hiddenEvents[0].body;
+  assert.equal(hidden.waId, '99887766554433'); assert.equal(hidden.chatId, '99887766554433@lid', 'n8n recibe el chat al que responder');
+  const sendsBefore = toWaha().length;
+  const hiddenSend = await internal('/api/internal/whatsapp/send', { waId: hidden.waId, chatId: hidden.chatId, text: 'Hola, ¿en qué te ayudo?', idempotencyKey: 'conv-' + hidden.messageId });
+  assert.equal(hiddenSend.status, 200, JSON.stringify(hiddenSend.body));
+  assert.equal(toWaha().length, sendsBefore + 1);
+  assert.equal(toWaha().pop().body.chatId, '99887766554433@lid', 'La respuesta sale al mismo chat, sin necesitar el celular');
+  assert.equal((await internal('/api/internal/whatsapp/send', { waId: hidden.waId, chatId: '51900000000@g.us', text: 'x', idempotencyKey: 'conv-grupo-prohibido' })).status, 200, 'Un chatId que no es @lid se ignora y se usa el celular');
+  assert.equal(toWaha().pop().body.chatId, '99887766554433@c.us', 'n8n no puede escribir a grupos por esta ruta');
+  // El mismo cliente confirma su pedido con el código y la conversación queda ligada al identificador
+  const hiddenOrder = await internal('/api/internal/whatsapp/confirm', { code, waId: hidden.waId });
+  assert.equal(hiddenOrder.status, 200); assert.equal(hiddenOrder.body.phoneMatches, false, 'Caja revisa que el celular del pedido no coincide con el chat');
 
   // 13. Estado de la sesión (para saber si falta vincular el QR)
   assert.equal((await call('/api/internal/whatsapp/status')).status, 401);
