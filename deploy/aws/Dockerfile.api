@@ -1,0 +1,24 @@
+# API de RETEQUE-OS (Node sin dependencias) con la tienda y la app del cliente ya compiladas.
+# Se construye desde la raíz del repositorio.
+
+# La tienda (web/) se compila aparte para que la imagen final no cargue sus dependencias.
+# Solo "vite build": la revisión de tipos (tsc) ya corre en las pruebas y gasta memoria que la VPS no tiene.
+FROM node:22-alpine AS web
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY web ./
+RUN npx vite build
+
+FROM node:22-alpine
+WORKDIR /app
+COPY tools ./tools
+COPY app ./app
+COPY --from=web /web/dist ./web/dist
+# data/ trae la carta y la configuración iniciales; en el servidor se monta un volumen encima
+# y Docker lo llena con estos archivos solo la primera vez
+COPY --chown=node:node data ./data
+ENV NODE_ENV=production TZ=America/Lima
+EXPOSE 3000
+USER node
+CMD ["node", "tools/server.js", "--lan", "--port", "3000"]

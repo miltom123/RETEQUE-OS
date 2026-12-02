@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Retequeños</string>
+    <!-- Dirección de la app del cliente. Es la misma API del panel y del bot: si el servidor cambia, se cambia aquí. -->
+    <string name="app_url">https://api.13-184-206-47.sslip.io/app</string>
+    <string name="sin_conexion">No pudimos conectar con Retequeños. Revisa tu internet y vuelve a intentar.</string>
+    <string name="reintentar">Reintentar</string>
+    <string name="sin_app">No hay una aplicación para abrir ese enlace.</string>
+</resources>

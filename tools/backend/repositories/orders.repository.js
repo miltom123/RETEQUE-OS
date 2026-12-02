@@ -192,10 +192,38 @@ const isoOrNull = value => (typeof value === 'string' && Number.isFinite(Date.pa
 function normalizeReceipt(receipt) {
   if (!receipt || typeof receipt !== 'object') return null;
   const type = ['image/jpeg', 'image/png', 'image/webp'].includes(receipt.type) ? receipt.type : null;
-  return type ? { type, uploadedAt: isoOrNull(receipt.uploadedAt) || new Date().toISOString() } : null;
+  if (!type) return null;
+  const out = { type, uploadedAt: isoOrNull(receipt.uploadedAt) || new Date().toISOString() };
+  // Constancia que llegó por WhatsApp y lo que la IA leyó de ella; caja sigue verificando el pago
+  if (receipt.source === 'whatsapp') out.source = 'whatsapp';
+  if (typeof receipt.messageId === 'string' && receipt.messageId) out.messageId = receipt.messageId.slice(0, 200);
+  const text = (value, max) => (value ? sanitizeString(String(value)).slice(0, max) : null);
+  const reading = receipt.reading;
+  if (reading && typeof reading === 'object') {
+    out.reading = {
+      isPayment: reading.isPayment === true,
+      readable: reading.readable !== false,
+      app: text(reading.app, 20) || '',
+      amount: Number.isFinite(reading.amount) && reading.amount >= 0 && reading.amount < 100000 ? Math.round(reading.amount * 100) / 100 : null,
+      currency: text(reading.currency, 4),
+      date: text(reading.date, 40),
+      day: /^\d{4}-\d{2}-\d{2}$/.test(String(reading.day || '')) ? String(reading.day) : null,
+      recipient: text(reading.recipient, 60),
+      operation: text(reading.operation, 30),
+    };
+  }
+  const checks = receipt.checks;
+  if (checks && typeof checks === 'object') {
+    const tri = value => (value === true ? true : value === false ? false : null);
+    out.checks = { isPayment: tri(checks.isPayment), amountMatches: tri(checks.amountMatches), dateMatches: tri(checks.dateMatches), recipientMatches: tri(checks.recipientMatches), operationUsed: tri(checks.operationUsed) };
+  }
+  if (typeof receipt.aiError === 'string' && receipt.aiError) out.aiError = receipt.aiError.slice(0, 30);
+  return out;
 }
 
-const DISPATCH_STATUSES = ['offered', 'assigned', 'failed', 'manual'];
+// sending: el aviso salió hacia WAHA y aún no hay respuesta (el enlace para tomarlo ya es válido)
+const DISPATCH_STATUSES = ['sending', 'offered', 'assigned', 'failed', 'manual'];
+const NOTIFY_STATES = ['sent', 'failed', 'manual'];
 function normalizeDispatch(dispatch) {
   if (!dispatch || typeof dispatch !== 'object' || !DISPATCH_STATUSES.includes(dispatch.status)) return null;
   return {
@@ -207,6 +235,12 @@ function normalizeDispatch(dispatch) {
     assignedAt: isoOrNull(dispatch.assignedAt),
     attempts: Math.max(0, Math.min(99, parseInt(dispatch.attempts, 10) || 0)),
     lastError: sanitizeString(dispatch.lastError || '').slice(0, 200) || null,
+    // Resultado del aviso (aparte del estado del pedido): clave de idempotencia, intento y mensaje aceptado por WAHA
+    notify: NOTIFY_STATES.includes(dispatch.notify) ? dispatch.notify : null,
+    key: /^[A-Za-z0-9._:-]{8,120}$/.test(dispatch.key || '') ? dispatch.key : null,
+    generation: Math.max(1, Math.min(99, parseInt(dispatch.generation, 10) || 1)),
+    messageId: dispatch.messageId ? String(dispatch.messageId).slice(0, 200) : null,
+    failedAt: isoOrNull(dispatch.failedAt),
   };
 }
 

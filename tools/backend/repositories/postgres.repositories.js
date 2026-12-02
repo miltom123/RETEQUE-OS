@@ -93,6 +93,22 @@ class CustomersRepository {
   }
 }
 
+// Capturas por revisar (tabla receipt_reviews); la imagen va en base64 por la función rtq_repository
+class ReceiptReviewsRepository {
+  constructor(db) { this.db = db; }
+  async save({ id, messageId, waId, reason, candidates, type, buffer, createdAt }) {
+    return this.db.operation('reviews.save', { id, messageId, waId, reason, candidates: candidates || [], type, data: buffer.toString('base64'), createdAt });
+  }
+  async list({ status = 'pendiente' } = {}) { return (await this.db.operation('reviews.list', { status })) || []; }
+  async get(id) {
+    const row = await this.db.operation('reviews.get', { id });
+    if (!row) return null;
+    const { data, ...review } = row;
+    return { review, type: row.type, buffer: Buffer.from(data, 'base64') };
+  }
+  resolve(id, { status, orderId = null, by = null, at }) { return this.db.operation('reviews.resolve', { id, status, orderId, by, at }); }
+}
+
 // Fotos de constancias en la tabla order_receipts (en JSON siguen en data/receipts)
 class ReceiptsRepository {
   constructor(db) { this.db = db; }
@@ -169,7 +185,8 @@ class UsersRepository {
 // Conversaciones y mensajes de WhatsApp (tablas whatsapp_conversations y whatsapp_messages)
 class WhatsappRepository {
   constructor(db) { this.db = db; }
-  recordInbound({ wamid, waId, kind, text, at }) { return this.db.operation('wa.inbound', { wamid, waId, kind, text, at }); }
+  recordInbound({ messageId, waId, kind, text, at }) { return this.db.operation('wa.inbound', { messageId, waId, kind, text, at }); }
+  forgetInbound(messageId) { return this.db.operation('wa.inbound.forget', { messageId }); }
   getConversation(waId) { return this.db.operation('wa.conversation.get', { waId }); }
   saveConversation(waId, patch) {
     const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
@@ -177,13 +194,13 @@ class WhatsappRepository {
   }
   findOutbound(idempotencyKey) { return this.db.operation('wa.outbound.find', { idempotencyKey }); }
   recordOutbound(message) { return this.db.operation('wa.outbound.insert', message); }
-  updateMessageStatus(wamid, status) { return this.db.operation('wa.status', { wamid, status }); }
+  updateMessageStatus(messageId, status) { return this.db.operation('wa.status', { messageId, status }); }
 }
 
 function createPostgresRepositories(options) {
   const db = new SupabaseRpc(options);
   return { orders: new OrderRepository(db), catalog: new CatalogRepository(db),
     config: new ConfigRepository(db), users: new UsersRepository(db),
-    customers: new CustomersRepository(db), receipts: new ReceiptsRepository(db), whatsapp: new WhatsappRepository(db) };
+    customers: new CustomersRepository(db), receipts: new ReceiptsRepository(db), receiptReviews: new ReceiptReviewsRepository(db), whatsapp: new WhatsappRepository(db) };
 }
-module.exports = { OrderRepository, CatalogRepository, ConfigRepository, UsersRepository, CustomersRepository, ReceiptsRepository, WhatsappRepository, createPostgresRepositories };
+module.exports = { OrderRepository, CatalogRepository, ConfigRepository, UsersRepository, CustomersRepository, ReceiptsRepository, ReceiptReviewsRepository, WhatsappRepository, createPostgresRepositories };

@@ -34,7 +34,60 @@ function validOrderToken(order, token) {
   return crypto.timingSafeEqual(Buffer.from(sha256(token), 'hex'), Buffer.from(order.accessTokenHash, 'hex'));
 }
 
-async function handleReceipts({ req, res, pathname, currentUser }, { repos, checkReceiptLimit }) {
+const IMAGE_HEADERS = type => ({ 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'" });
+
+/**
+ * Capturas por revisar (llegaron por WhatsApp sin un pedido identificable o con varios posibles). Solo personal con sesión.
+ *   GET  /api/receipt-reviews                lista las pendientes (sin la imagen)
+ *   GET  /api/receipt-reviews/:id/image      la imagen
+ *   POST /api/receipt-reviews/:id            { action: "assign", orderId } la asigna a un pedido · { action: "discard" }
+ */
+async function handleReviews({ req, res, pathname, currentUser }, { repos, logger = console }) {
+  const list = pathname === '/api/receipt-reviews';
+  const image = pathname.match(/^\/api\/receipt-reviews\/(REV-[0-9A-F]{12})\/image$/);
+  const item = pathname.match(/^\/api\/receipt-reviews\/(REV-[0-9A-F]{12})$/);
+  if (!currentUser) return sendJson(res, 401, { error: 'Inicia sesión.' });
+  if (!repos.receiptReviews) return sendJson(res, 404, { error: 'No disponible.' });
+  if (list && req.method === 'GET') return sendJson(res, 200, { reviews: await repos.receiptReviews.list({ status: 'pendiente' }) });
+  if (image && req.method === 'GET') {
+    const stored = await repos.receiptReviews.get(image[1]);
+    if (!stored) return sendJson(res, 404, { error: 'No se encontró la captura.' });
+    res.writeHead(200, { ...IMAGE_HEADERS(stored.type), 'Content-Length': stored.buffer.length });
+    res.end(stored.buffer);
+    return true;
+  }
+  if (item && req.method === 'POST') {
+    let body;
+    try { body = await readJsonBody(req, 2 * 1024); } catch { return sendJson(res, 400, { error: 'Datos inválidos.' }); }
+    const stored = await repos.receiptReviews.get(item[1]);
+    if (!stored) return sendJson(res, 404, { error: 'No se encontró la captura.' });
+    if (stored.review.status !== 'pendiente') return sendJson(res, 409, { error: 'Esa captura ya fue revisada.' });
+    const by = String(currentUser.username || currentUser.role || 'personal').slice(0, 60);
+    const at = new Date().toISOString();
+    if (body.action === 'discard') return sendJson(res, 200, { ok: true, review: await repos.receiptReviews.resolve(item[1], { status: 'descartada', by, at }) });
+    if (body.action !== 'assign') return sendJson(res, 400, { error: 'Acción no reconocida.' });
+    const order = await repos.orders.getById(cleanId(String(body.orderId || '')));
+    if (!order) return sendJson(res, 404, { error: 'Pedido no encontrado.' });
+    if (!canAccessOrder(currentUser, order)) return sendJson(res, 403, { error: 'Caja solo puede gestionar pedidos del día.' });
+    if (!/yape|plin|transfer/i.test(order.payMethod || '') || order.payVerified || ['cancelled', 'delivered'].includes(order.status)) {
+      return sendJson(res, 400, { error: 'Ese pedido no espera una captura de pago.' });
+    }
+    // La captura pasa a ser la constancia del pedido; caja la verifica después como cualquier otra
+    await repos.receipts.save(order.id, stored.type, stored.buffer);
+    await repos.orders.patch(order.id, { receipt: { type: stored.type, uploadedAt: at, source: 'whatsapp', messageId: stored.review.messageId } });
+    if (order.status === 'pending_confirmation') await repos.orders.updateStatus(order.id, 'new');
+    if (repos.whatsapp && stored.review.waId) await Promise.resolve(repos.whatsapp.saveConversation(stored.review.waId, { orderId: order.id })).catch(() => {});
+    const review = await repos.receiptReviews.resolve(item[1], { status: 'asignada', orderId: order.id, by, at });
+    logger.log(`[CONSTANCIA] ${item[1]} asignada a ${order.id} por ${by}.`);
+    return sendJson(res, 200, { ok: true, review, orderId: order.id });
+  }
+  return sendJson(res, list || image || item ? 405 : 404, { error: list || image || item ? 'Método no permitido.' : 'Ruta no encontrada.' });
+}
+
+async function handleReceipts(ctx, deps) {
+  const { req, res, pathname, currentUser } = ctx;
+  const { repos, checkReceiptLimit } = deps;
+  if (pathname.startsWith('/api/receipt-reviews')) return handleReviews(ctx, deps);
   const upload = pathname.match(/^\/api\/public\/orders\/([^/]+)\/receipt$/);
   const view = pathname.match(/^\/api\/pedidos\/([^/]+)\/receipt$/);
   if (!upload && !view) return false;

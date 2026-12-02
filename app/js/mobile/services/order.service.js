@@ -48,8 +48,10 @@
       wa.push('');
       wa.push(note || 'Hola 👋, quisiera realizar este pedido.');
 
-      const phone = waStore.whatsapp || '51912266950';
-      window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(wa.join('\n')), '_blank');
+      const phone = waStore.whatsapp || '51960665634';
+      // wa.me cambia los emojis (🛵, 📝…) por "�" al redirigir: se quitan; el código, acentos y ñ llegan intactos
+      const text = wa.join('\n').replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, '').replace(/\uFE0F/g, '').replace(/^[ \t]+/gm, '');
+      window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(text), '_blank');
     },
 
     // Sincroniza el pedido en segundo plano con la API de cocina KDS (/api/pedidos)

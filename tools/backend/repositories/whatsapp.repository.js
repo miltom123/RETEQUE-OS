@@ -29,12 +29,20 @@ class WhatsappRepository {
     fs.renameSync(tmp, this.file);
   }
 
-  /** Guarda un mensaje recibido; devuelve false si ese wamid ya llegó antes. */
-  recordInbound({ wamid, waId, kind, text, at }) {
-    if (this.messages.some(m => m.id === wamid)) return false;
-    this.messages.push({ id: wamid, direction: 'in', waId, orderId: null, kind, text, status: 'received', idempotencyKey: null, createdAt: at });
+  /** Guarda un mensaje recibido; devuelve false si ese id ya llegó antes. */
+  recordInbound({ messageId, waId, kind, text, at }) {
+    if (this.messages.some(m => m.id === messageId)) return false;
+    this.messages.push({ id: messageId, direction: 'in', waId, orderId: null, kind, text, status: 'received', idempotencyKey: null, createdAt: at });
     this.save();
     return true;
+  }
+
+  /** Olvida un mensaje recibido para que WAHA pueda reentregarlo si n8n no lo recibió. */
+  forgetInbound(messageId) {
+    const before = this.messages.length;
+    this.messages = this.messages.filter(m => !(m.direction === 'in' && m.id === messageId));
+    if (this.messages.length !== before) this.save();
+    return this.messages.length !== before;
   }
 
   getConversation(waId) {
@@ -57,13 +65,13 @@ class WhatsappRepository {
     return m ? { ...m } : null;
   }
 
-  recordOutbound({ wamid, waId, orderId, kind, text, idempotencyKey, at }) {
-    this.messages.push({ id: wamid, direction: 'out', waId, orderId, kind, text, status: 'sent', idempotencyKey, createdAt: at });
+  recordOutbound({ messageId, waId, orderId, kind, text, idempotencyKey, at }) {
+    this.messages.push({ id: messageId, direction: 'out', waId, orderId, kind, text, status: 'sent', idempotencyKey, createdAt: at });
     this.save();
   }
 
-  updateMessageStatus(wamid, status) {
-    const m = this.messages.find(x => x.id === wamid);
+  updateMessageStatus(messageId, status) {
+    const m = this.messages.find(x => x.id === messageId);
     if (!m) return false;
     m.status = status;
     this.save();

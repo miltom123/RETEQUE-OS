@@ -4,7 +4,7 @@ import { CheckCircle2, Circle, Paperclip, RefreshCw, XCircle } from 'lucide-reac
 import { formatMoney } from '../../lib/money';
 import { compressImage, fetchOrderStatus, isDigitalPay, uploadReceipt, type OrderStatus } from '../../lib/orderApi';
 import { useOrderHistoryStore } from '../../store/orderHistoryStore';
-import { siteConfig } from '../../config/site';
+import { buildWhatsAppUrl } from '../../lib/whatsapp';
 
 /** Seguimiento del pedido (RFI-09): se actualiza solo cada 10 s mientras la pantalla está abierta. */
 const POLL_MS = 10000;
@@ -89,7 +89,7 @@ export const OrderTrackingPage: React.FC = () => {
       {cancelled ? (
         <div className="bg-red-50 border border-red-200 rounded-2xl p-4 text-xs text-[#B91C1C] flex gap-2">
           <XCircle className="w-5 h-5 shrink-0" />
-          <span>Este pedido fue anulado. Si crees que es un error, escríbenos por <a className="font-bold underline" href={`https://wa.me/${siteConfig.whatsappInternational}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>.</span>
+          <span>Este pedido fue anulado. Si crees que es un error, escríbenos por <a className="font-bold underline" href={buildWhatsAppUrl(`Hola, mi pedido ${code} figura como anulado.`)} target="_blank" rel="noopener noreferrer">WhatsApp</a>.</span>
         </div>
       ) : (
         <ol className="bg-white border border-[#EFE6D6] rounded-2xl p-4 space-y-3 shadow-sm" aria-label="Avance del pedido">

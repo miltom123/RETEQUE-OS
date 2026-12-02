@@ -5,7 +5,7 @@
 const P = {coral:'#FF3038', dark:'#D91F2A', gold:'#F5A623', cream:'#FFF8EE', char:'#242424', gray:'#6B6662'};
 
 // Datos del local (configurables; el horario y la dirección deben confirmarse con Retequeños)
-const STORE = {name:'Retequeños', addr:'Calle Alto Lima 1488, Tacna', hours:'Abierto hoy · delivery hasta 11:00 p. m.', fee:0, yape:'912 266 950', whatsapp:'51912266950'};
+const STORE = {name:'Retequeños', addr:'Calle Alto Lima 1488, Tacna', hours:'Abierto hoy · delivery hasta 11:00 p. m.', fee:0, yape:'912 266 950', whatsapp:'51960665634'};
 
 // Fotos reales de la carta (las mismas de la web)
 const IMG_DEFAULT = 'img/products/tequenos/queso.jpg';
@@ -169,6 +169,13 @@ window.RAIL = RAIL;
 window.TITLES = TITLES;
 window.HINTS = HINTS;
 window.MOBILE_CATALOG = CATALOG;
+
+// El WhatsApp del negocio sale de la configuración de la API (la misma del panel y del bot)
+try {
+  fetch('/api/config', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(c => {
+    if (c && /^51\d{9}$/.test(String(c.whatsappInternational || ''))) STORE.whatsapp = c.whatsappInternational;
+  }).catch(() => {});
+} catch (e) {}
 
 window.MOBILE_DATA = {
   P, STORE, IMG_DEFAULT, IMG, num, money, fmtTime, ORDER_LINES, RAIL, TITLES, HINTS, CATALOG

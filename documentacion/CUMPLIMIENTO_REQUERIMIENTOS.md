@@ -60,7 +60,7 @@
 ## Configurar n8n
 
 1. Importa `automation/n8n/despacho-motorizado.workflow.json` en n8n.
-2. En n8n define `RTQ_N8N_TOKEN`, `WHATSAPP_API_URL`, `WHATSAPP_API_TOKEN` y `WHATSAPP_GROUP_ID` (el flujo envía `{ to, text }` por HTTP; adapta el nodo a tu proveedor de WhatsApp).
+2. En n8n define `RTQ_N8N_TOKEN`, `WAHA_URL`, `WAHA_API_KEY` y `WAHA_GROUP_CHAT_ID` (grupo de motorizados, termina en `@g.us`). El flujo envía por WAHA (`POST /api/sendText`); ver `WHATSAPP_N8N_PUESTA_EN_MARCHA.md`.
 3. En el backend define `RTQ_N8N_WEBHOOK_URL` (URL del webhook `rtq-despacho`), el mismo `RTQ_N8N_TOKEN` y `RTQ_PUBLIC_URL`.
 4. Registra a los motorizados en Panel > Usuarios > Motorizados.
 

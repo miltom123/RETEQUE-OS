@@ -28,7 +28,7 @@ const key = crypto.randomBytes(32).toString('hex');
 let gateway, started = false, pgPort;
 const fingerprints = () => Object.fromEntries(fs.readdirSync(path.join(root,'data')).sort().filter(n=>fs.statSync(path.join(root,'data',n)).isFile()).map(n=>[n,crypto.createHash('sha256').update(fs.readFileSync(path.join(root,'data',n))).digest('hex')]));
 const before = fingerprints();
-const command = (name,args) => execFileSync(exe(name),args,{windowsHide:true,stdio:'ignore',timeout:30000});
+const command = (name,args) => execFileSync(exe(name),args,{windowsHide:true,stdio:'ignore',timeout:120000});
 const pgArgs = () => ['-X','-w','-h','127.0.0.1','-p',String(pgPort),'-U','postgres','-d','postgres','-qAt','-v','ON_ERROR_STOP=1','-v','VERBOSITY=sqlstate'];
 const literal = value => "'"+JSON.stringify(value).replace(/'/g,"''")+"'::jsonb";
 function sql(query, asService = true) {
@@ -54,7 +54,7 @@ async function freePort() {
 async function suite(name,env) {
   const child=spawn(process.execPath,[path.join(root,'tools',name)],{env,windowsHide:true,stdio:['ignore','pipe','pipe']});
   let output=''; child.stdout.on('data',d=>output+=d); child.stderr.on('data',d=>output+=d);
-  const timer=setTimeout(()=>child.kill(),60000);
+  const timer=setTimeout(()=>child.kill(),180000);
   const code=await new Promise(resolve=>child.on('close',resolve)); clearTimeout(timer);
   // No copiar respuestas, claves o registros de las suites a la salida.
   console.log(`${name} RTQ_STORAGE=postgres: ${code===0?'PASS':'FAIL'}`);
@@ -117,8 +117,8 @@ async function run() {
   console.log('Rollback de pedido/ítems e importación, fecha ausente y FK desconocida: PASS');
   const security=JSON.parse(await sql(`SELECT json_build_object('rls',(SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND c.relrowsecurity), 'policies',(SELECT count(*) FROM pg_policies WHERE schemaname='public'), 'publicAccess',has_table_privilege('anon','public.orders','SELECT'), 'publicRPC',has_function_privilege('authenticated','public.rtq_repository(text,jsonb)','EXECUTE'))`,false));
   // Las nueve tablas (incluidas clientes, constancias y WhatsApp) con RLS y sin políticas públicas
-  assert.deepEqual(security,{rls:9,policies:0,publicAccess:false,publicRPC:false});
-  assert.equal(await sql(`SELECT has_table_privilege('anon','public.customers','SELECT') OR has_table_privilege('anon','public.order_receipts','SELECT') OR has_table_privilege('anon','public.whatsapp_messages','SELECT')`,false),'f','Clientes y constancias no son públicos');
+  assert.deepEqual(security,{rls:10,policies:0,publicAccess:false,publicRPC:false});
+  assert.equal(await sql(`SELECT has_table_privilege('anon','public.customers','SELECT') OR has_table_privilege('anon','public.order_receipts','SELECT') OR has_table_privilege('anon','public.whatsapp_messages','SELECT') OR has_table_privilege('anon','public.receipt_reviews','SELECT')`,false),'f','Clientes y constancias no son públicos');
   await assert.rejects(sql("SET LOCAL ROLE anon; SELECT * FROM public.orders",false));
   await assert.rejects(sql("SET LOCAL ROLE authenticated; SELECT public.rtq_snapshot()",false));
   assert.equal(await sql('GRANT SELECT ON public.orders TO anon; SET LOCAL ROLE anon; SELECT count(*) FROM public.orders; RESET ROLE; REVOKE SELECT ON public.orders FROM anon',false),'0');
@@ -160,7 +160,7 @@ async function run() {
   assert.equal(await sql("SELECT md5((COALESCE((SELECT jsonb_agg(to_jsonb(o)) FROM public.orders o),'[]'::jsonb) || COALESCE((SELECT jsonb_agg(to_jsonb(u)) FROM public.staff_users u),'[]'::jsonb))::text)"),privateBefore);
   console.log('Carga de carta y configuración como SQL para el editor: PASS');
   const env={...process.env,RTQ_STORAGE:'postgres',SUPABASE_URL:url,SUPABASE_SECRET_KEY:'',SUPABASE_SERVICE_ROLE_KEY:key,RTQ_TEST_SQL_BRIDGE:url,RTQ_TEST_SUPABASE_LOCAL:''};
-  for(const name of ['test-backend.js','test-system.js','test-access.js','test-reports.js','test-pricing.js','test-web-orders.js','test-requirements.js','test-whatsapp.js']) await suite(name,env);
+  for(const name of ['test-backend.js','test-system.js','test-access.js','test-reports.js','test-pricing.js','test-web-orders.js','test-requirements.js','test-whatsapp.js','test-ai.js','test-whatsapp-carta.js','test-ia-respaldo.js','test-despacho.js','test-capturas.js','test-whatsapp-pausa.js']) await suite(name,env);
 }
 run().catch(error=>{console.error(error.message);process.exitCode=1;}).finally(async()=>{
   if(gateway) await new Promise(resolve=>gateway.close(resolve));

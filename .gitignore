@@ -12,6 +12,7 @@ data/users.db.json
 data/customers.db.json
 data/receipts/
 data/secret.key
+data/staff-sessions.json
 
 # Sistema
 Thumbs.db
@@ -28,3 +29,6 @@ PROPUESTA RETEQUEÑOS/
 node_modules/
 supabase/.temp/
 supabase/.branches/
+
+# APK de Android: se genera con android/compilar-apk.sh
+android/build/

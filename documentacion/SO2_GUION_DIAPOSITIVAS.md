@@ -1,3 +1,5 @@
+> **Actualización (2026-11-30):** el diseño original de este documento usaba la WhatsApp Cloud API de Meta. Esa integración se retiró: WhatsApp funciona ahora solo con **WAHA** (webhook `/webhooks/waha` con firma HMAC-SHA512, envío por `/api/sendText`, sin plantillas ni ventana de 24 horas). Donde el texto mencione a Meta, léase WAHA. Ver `WHATSAPP_N8N_PUESTA_EN_MARCHA.md`.
+
 # Guion de diapositivas para GPT — n8n en RETEQUE-OS (Sistemas Operativos II)
 
 > **Para qué sirve:** dárselo a ChatGPT junto con `SO2_DISENO_DESPLIEGUE_N8N.md` (fuente principal) y `ARQUITECTURA_N8N_WHATSAPP.md` (contexto funcional) para que genere la presentación.

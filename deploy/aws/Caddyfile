@@ -1,0 +1,16 @@
+# API pública (tienda y panel), editor de n8n y panel de WAHA, cada uno con su certificado HTTPS.
+{$API_HOST} {
+	encode gzip
+	reverse_proxy api:3000
+}
+
+# El editor de n8n pide su propio usuario y contraseña (se crea en la primera visita)
+{$N8N_HOST} {
+	reverse_proxy n8n:5678
+}
+
+# Panel de WAHA (/dashboard): aquí se escanea el QR para vincular el número. Pide usuario y
+# contraseña; la API de WAHA exige además la cabecera X-Api-Key.
+{$WAHA_HOST} {
+	reverse_proxy waha:3000
+}

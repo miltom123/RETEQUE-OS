@@ -1,0 +1,5 @@
+# Scripts y configuración que corren en Linux: siempre con saltos de línea LF
+*.sh text eol=lf
+deploy/aws/Caddyfile text eol=lf
+deploy/aws/*.yml text eol=lf
+deploy/aws/Dockerfile.api text eol=lf

@@ -30,7 +30,7 @@ const { handleCustomers } = require('./routes/customers.routes');
 const { handleReceipts } = require('./routes/receipts.routes');
 const { handleDispatch } = require('./routes/dispatch.routes');
 const { CustomersRepository } = require('./repositories/customers.repository');
-const { ReceiptsRepository } = require('./repositories/receipts.repository');
+const { ReceiptsRepository, ReceiptReviewsRepository } = require('./repositories/receipts.repository');
 const { createCustomerAuth, loadSecret } = require('./customer-auth');
 const { createDispatcher } = require('./dispatch');
 const { createWhatsApp } = require('./whatsapp');
@@ -75,8 +75,9 @@ function createApp(options = {}) {
     const orders = new OrderRepository(paths.ordersFile, logger);
     const customers = new CustomersRepository(paths.dataDir);
     const receipts = new ReceiptsRepository(paths.dataDir);
+    const receiptReviews = new ReceiptReviewsRepository(paths.dataDir);
     const whatsapp = new WhatsappRepository(paths.dataDir);
-    repos = { users, config, catalog, orders, customers, receipts, whatsapp };
+    repos = { users, config, catalog, orders, customers, receipts, receiptReviews, whatsapp };
   }
 
   // Clientes y constancias van al mismo almacenamiento que los pedidos (archivos o PostgreSQL)
@@ -85,7 +86,8 @@ function createApp(options = {}) {
   const auth = createAuth({
     usersRepo: repos.users,
     adminPin: options.adminPin || '2026',
-    legacyPinEnabled: Boolean(options.legacyPinEnabled)
+    legacyPinEnabled: Boolean(options.legacyPinEnabled),
+    sessionsFile: path.join(paths.dataDir, 'staff-sessions.json')
   });
   const deps = {
     repos, auth, logger, paths,
@@ -99,7 +101,6 @@ function createApp(options = {}) {
     checkCustomerLoginLimit: createRateLimiter({ max: 10, windowMs: 10 * 60 * 1000, message: 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.' }),
     checkReceiptLimit: createRateLimiter({ max: 10, windowMs: 10 * 60 * 1000, message: 'Demasiados envíos de constancia. Espera unos minutos.' }),
     checkTakeLimit: createRateLimiter({ max: 20, windowMs: 10 * 60 * 1000, message: 'Demasiados intentos. Espera unos minutos.' }),
-    dispatcher: createDispatcher({ repos, logger, env: options.env || process.env, fetchImpl: options.fetch }),
     whatsapp: createWhatsApp({ repos, logger, env: options.env || process.env, fetchImpl: options.fetch, now: options.now }),
     expirePendingOrders: createPendingExpiry({
       orders: repos.orders,
@@ -108,6 +109,8 @@ function createApp(options = {}) {
       now: options.now
     })
   };
+  // El despacho escribe por WAHA con el mismo cliente de WhatsApp (claves de idempotencia compartidas)
+  deps.dispatcher = createDispatcher({ repos, logger, env: options.env || process.env, fetchImpl: options.fetch, whatsapp: deps.whatsapp, now: options.now });
 
   async function routeRequest(req, res) {
     handleCors(req, res);

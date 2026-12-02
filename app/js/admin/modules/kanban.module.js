@@ -37,6 +37,12 @@
     function isOrderDelayed(ord) {
       return (ord.status === 'new' || ord.status === 'kitchen') && (ord.isDelayed || minutesInStatus(ord) >= 20);
     }
+    // WhatsApp del negocio para la comanda: sale de la configuración de la API (51 + 9 dígitos)
+    function businessWhatsappLabel() {
+      const intl = String((window.BUSINESS_CONFIG && window.BUSINESS_CONFIG.whatsappInternational) || '51960665634');
+      return /^51\d{9}$/.test(intl) ? '+51 ' + intl.slice(2).replace(/^(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3') : '+51 960 665 634';
+    }
+
     function scheduleLabel(ord) {
       if (!ord.scheduledFor) return '';
       return new Date(ord.scheduledFor).toLocaleString('es-PE', { timeZone: 'America/Lima', weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -45,10 +51,11 @@
       const d = ord.dispatch;
       if (ord.mode !== 'delivery' || !d) return '';
       const map = {
+        sending: ['kds-pay-amber', '🛵 Enviando aviso…'],
         offered: ['kds-pay-amber', '🛵 Ofrecido al grupo'],
         assigned: ['kds-pay-green', '🛵 ' + escapeHtml(d.driverName || 'Asignado')],
         manual: ['kds-pay-green', '🛵 ' + escapeHtml(d.driverName || 'Coordinado') + ' (manual)'],
-        failed: ['kds-pay-red', '⚠ n8n falló: coordinar a mano'],
+        failed: ['kds-pay-red', '⚠ Aviso a motorizados no enviado'],
       };
       const [cls, text] = map[d.status] || [];
       return cls ? `<span class="kds-tag-pay ${cls}">${text}</span>` : '';
@@ -84,6 +91,64 @@
     }
 
     // Pedidos de la web en espera: caja los confirma cuando llega el WhatsApp con el código
+    // Capturas por revisar: llegan por WhatsApp sin un pedido identificable (o con varios posibles)
+    let RECEIPT_REVIEWS = [];
+    let reviewsTimer = null;
+    async function loadReceiptReviews() {
+      if (!window.adminAuthenticated) return;
+      try {
+        const res = await fetch('/api/receipt-reviews', { cache: 'no-store' });
+        if (res.status === 401) return;
+        if (res.ok) { RECEIPT_REVIEWS = (await res.json()).reviews || []; renderReceiptReviews(); }
+      } catch (e) {}
+      if (!reviewsTimer) reviewsTimer = setInterval(loadReceiptReviews, 30000);
+    }
+    function renderReceiptReviews() {
+      const box = document.getElementById('kds-receipt-reviews');
+      const list = document.getElementById('list-receipt-reviews');
+      if (!box || !list) return;
+      box.hidden = RECEIPT_REVIEWS.length === 0;
+      document.getElementById('count-receipt-reviews').textContent = RECEIPT_REVIEWS.length;
+      list.innerHTML = RECEIPT_REVIEWS.map(r => {
+        const id = encodeURIComponent(String(r.id || ''));
+        const minutes = r.createdAt ? Math.max(0, Math.round((Date.now() - Date.parse(r.createdAt)) / 60000)) : null;
+        const reason = r.reason === 'varios_pedidos' ? 'El cliente tiene varios pedidos pendientes' : 'Sin pedido identificable';
+        const candidates = (r.candidates || []).map(c => `<button class="btn btn-outline btn-sm" onclick="resolveReceiptReview('${id}', 'assign', '${encodeURIComponent(String(c))}')">Asignar a ${escapeHtml(c)}</button>`).join('');
+        return `<div class="kds-pending-web-card">
+          <div class="kds-pending-web-top">
+            <strong>${escapeHtml(r.id)}</strong>
+            <span class="kds-pending-web-muted">${minutes === null ? '' : minutes < 1 ? 'recién' : 'hace ' + minutes + ' min'}</span>
+          </div>
+          <div>WhatsApp +${escapeHtml(r.waId || '')} · <span class="kds-tag-pay kds-pay-amber">Pendiente de verificación</span></div>
+          <div class="kds-pending-web-muted">${escapeHtml(reason)}</div>
+          <div style="margin-top:6px;">📎 <a href="/api/receipt-reviews/${id}/image" target="_blank" rel="noopener noreferrer">Ver captura</a></div>
+          <div class="kds-pending-web-actions" style="flex-wrap:wrap; gap:6px;">
+            ${candidates}
+            <input type="text" id="review-code-${id}" class="form-control" placeholder="RTQ-…" maxlength="16" style="max-width:150px; height:32px;" aria-label="Código del pedido">
+            <button class="btn btn-outline btn-sm" onclick="resolveReceiptReview('${id}', 'assign')">Asignar</button>
+            <button class="btn btn-outline btn-sm" onclick="resolveReceiptReview('${id}', 'discard')">Descartar</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+    async function resolveReceiptReview(encodedId, action, encodedOrder) {
+      const id = decodeURIComponent(encodedId);
+      const input = document.getElementById('review-code-' + encodedId);
+      const orderId = encodedOrder ? decodeURIComponent(encodedOrder) : String(input && input.value || '').trim().toUpperCase();
+      if (action === 'assign' && !/^RTQ-[0-9A-F]{12}$/.test(orderId)) { showToast('Escribe el código RTQ-… del pedido.'); return; }
+      if (action === 'discard' && !confirm('¿Descartar esta captura? No se asignará a ningún pedido.')) return;
+      try {
+        const res = await fetch('/api/receipt-reviews/' + encodeURIComponent(id), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(action === 'assign' ? { action, orderId } : { action }) });
+        const data = await res.json();
+        if (res.status === 401) window.lockAdminApp();
+        if (!res.ok) throw new Error(data.error || 'No se pudo guardar.');
+        showToast(action === 'assign' ? 'Captura asignada a ' + orderId + '. Verifica el pago en el pedido.' : 'Captura descartada.');
+        RECEIPT_REVIEWS = RECEIPT_REVIEWS.filter(r => r.id !== id);
+        renderReceiptReviews();
+        if (window.startOrderSync) window.startOrderSync();
+      } catch (error) { showToast(error.message); }
+    }
+
     function renderPendingWebOrders() {
       const box = document.getElementById('kds-pending-web');
       const list = document.getElementById('list-pending-web');
@@ -140,6 +205,7 @@
 
       if (!cols.new) return; // Tab not in DOM yet
       renderPendingWebOrders();
+      if (!reviewsTimer) loadReceiptReviews(); else renderReceiptReviews();
 
       // DocumentFragments para agrupar inserciones en un único reflow por columna
       const fragments = {
@@ -366,6 +432,25 @@
     // Pagos sin pasarela (feedback entrevista): Yape / Plin / transferencia se confirman a mano con la captura
     function isDigitalPay(ord) { return /yape|plin|transfer/i.test(ord.payMethod || ''); }
 
+    // Lo que leyó la IA de la captura y lo que el código comparó; caja sigue verificando el pago (RFI-13)
+    function receiptReadingHtml(receipt) {
+      if (!receipt || receipt.source !== 'whatsapp' && !receipt.reading) return '';
+      const origin = receipt.source === 'whatsapp' ? ' · llegó por WhatsApp' : '';
+      const rd = receipt.reading;
+      if (!rd) return `<div style="margin-top:6px; font-size:12px; color:var(--text-muted);">Lectura automática no disponible${origin}: revisa la imagen.</div>`;
+      const ck = receipt.checks || {};
+      const mark = v => v === true ? '✔' : v === false ? '✖' : '?';
+      const review = ck.isPayment === false || ck.amountMatches !== true || ck.recipientMatches === false || ck.operationUsed === true;
+      const parts = [
+        `Monto leído: <strong>${rd.amount != null ? 'S/ ' + Number(rd.amount).toFixed(2) : 'no se leyó'}</strong> ${mark(ck.amountMatches)}`,
+        rd.recipient ? `Destinatario: ${escapeHtml(rd.recipient)} ${mark(ck.recipientMatches)}` : '',
+        rd.operation ? `Operación: ${escapeHtml(rd.operation)}${ck.operationUsed ? ' <strong>⚠ ya usada en otro pedido</strong>' : ''}` : '',
+        rd.date ? `Fecha: ${escapeHtml(rd.date)}` : '',
+        ck.isPayment === false ? '<strong>⚠ La imagen no parece una constancia de pago</strong>' : '',
+      ].filter(Boolean).join(' · ');
+      return `<div style="margin-top:6px; padding:8px 12px; border-left:3px solid ${review ? '#D97706' : '#13A24D'}; background:${review ? '#FFF8EE' : '#F0FBF4'}; font-size:12px; color:#3B3835;">🤖 ${parts}${origin}<br><span style="color:var(--text-muted);">Lectura automática: compárala con la imagen antes de verificar.</span></div>`;
+    }
+
     function payBadgeHtml(ord) {
       if (isDigitalPay(ord)) {
         const cleanId = encodeURIComponent(String(ord.id || ''));
@@ -386,6 +471,11 @@
         });
         const data = await res.json();
         if (res.status === 401) window.lockAdminApp();
+        if (!res.ok && data.order) {
+          // El pedido no cambió de estado pero trae información nueva (por ejemplo, el error del aviso a motorizados)
+          const failedIndex = ORDERS.findIndex(order => order.id === id);
+          if (failedIndex !== -1) { ORDERS[failedIndex] = data.order; window.saveOrdersData(); renderKanban(); }
+        }
         if (!res.ok) throw new Error(data.error || 'No se pudo guardar el cambio.');
         if (!window.adminAuthenticated) return null;
         const index = ORDERS.findIndex(order => order.id === id);
@@ -462,6 +552,7 @@
           <div style="font-size:13px; color:var(--text-main); margin-top:2px;">📞 ${safePhone}</div>
           ${ord.scheduledFor ? `<div style="margin-top:6px; font-weight:700; color:var(--primary);">📅 Programado para: ${escapeHtml(scheduleLabel(ord))}</div>` : ''}
           ${ord.receipt ? `<div style="margin-top:6px;">📎 <a href="/api/pedidos/${encodeURIComponent(ord.id)}/receipt" target="_blank" rel="noopener noreferrer" style="color:var(--info); font-weight:700;">Ver constancia de pago</a> <span style="color:var(--text-muted); font-size:12px;">(subida ${escapeHtml(new Date(ord.receipt.uploadedAt).toLocaleString('es-PE', { timeZone: 'America/Lima' }))})</span></div>` : (isDigitalPay(ord) && !ord.payVerified ? '<div style="margin-top:6px; color:var(--text-muted); font-size:12px;">📎 El cliente aún no adjuntó constancia: pídela por WhatsApp.</div>' : '')}
+          ${receiptReadingHtml(ord.receipt)}
           ${safeNotes ? `<div style="margin-top:8px; padding:8px 12px; background:#FFF8EE; border-left:3px solid var(--gold); font-size:12px; color:#6B6662;"><strong>Nota del cliente:</strong> ${safeNotes}</div>` : ''}
         </div>
 
@@ -529,17 +620,18 @@
       const d = ord.dispatch || {};
       const cleanId = encodeURIComponent(String(ord.id || ''));
       const states = {
+        sending: 'Enviando el aviso a los motorizados…',
         offered: `Ofrecido al grupo de motorizados${d.offeredAt ? ' a las ' + new Date(d.offeredAt).toLocaleTimeString('es-PE', { timeZone: 'America/Lima', hour: '2-digit', minute: '2-digit' }) : ''}; esperando que alguien lo tome.`,
-        assigned: `Asignado a <strong>${escapeHtml(d.driverName || '')}</strong>; n8n le envió la comanda por WhatsApp.`,
+        assigned: `Asignado a <strong>${escapeHtml(d.driverName || '')}</strong>; WhatsApp aceptó la comanda que se le envió.`,
         manual: `Coordinado manualmente con <strong>${escapeHtml(d.driverName || '')}</strong>.`,
-        failed: `<strong style="color:var(--danger)">El envío automático falló</strong> (${escapeHtml(d.lastError || 'sin respuesta')}). Coordina por WhatsApp y regístralo aquí, o reintenta.`,
+        failed: `<strong style="color:var(--danger)">El aviso no se envió</strong> (${escapeHtml(d.lastError || 'sin respuesta')}). El pedido sigue en <strong>${escapeHtml(ord.status === 'delivery' ? 'reparto' : 'cocina')}</strong>. Reintenta (no se duplica si el anterior ya llegó) o coordina por WhatsApp y regístralo aquí.`,
       };
       const options = DRIVERS.map(dr => `<option value="${escapeHtml(dr.id)}" ${dr.id === d.driverId ? 'selected' : ''}>${escapeHtml(dr.name)} · ${escapeHtml(dr.phone)}</option>`).join('');
       return `<div style="margin-top:14px; padding:12px 14px; border:1px solid var(--border); border-radius:var(--radius-sm); font-size:12.5px;">
         <div style="font-size:12px; color:var(--text-muted); font-weight:600; margin-bottom:6px;">DESPACHO AL MOTORIZADO</div>
         <div>${states[d.status] || 'Aún no se despacha. Al pasar a reparto se ofrece automáticamente al grupo.'}</div>
         <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; align-items:center;">
-          <button class="btn btn-outline btn-sm" onclick="dispatchOrder('${cleanId}')">${d.status ? '↻ Reofrecer al grupo' : '🛵 Ofrecer al grupo'}</button>
+          <button class="btn btn-outline btn-sm" onclick="dispatchOrder('${cleanId}', false, false, ${d.status === 'offered' ? 'true' : 'false'})">${d.status === 'failed' ? '↻ Reintentar envío' : d.status === 'offered' ? '↻ Reofrecer al grupo' : '🛵 Ofrecer al grupo'}</button>
           ${options ? `<select id="dispatch-driver-select" class="form-control" style="max-width:220px; height:32px;" aria-label="Motorizado">${options}</select>
           <button class="btn btn-outline btn-sm" onclick="dispatchOrder('${cleanId}', true)">Asignar y enviar</button>
           <button class="btn btn-outline btn-sm" onclick="dispatchOrder('${cleanId}', true, true)">Ya lo coordiné</button>` : '<span style="color:var(--text-muted);">Registra motorizados en Usuarios para asignar directo.</span>'}
@@ -547,22 +639,24 @@
       </div>`;
     }
 
-    async function dispatchOrder(encodedId, withDriver = false, manual = false) {
+    const dispatching = new Set();
+    async function dispatchOrder(encodedId, withDriver = false, manual = false, reoffer = false) {
       const id = decodeURIComponent(encodedId);
+      if (dispatching.has(id)) return; // doble clic: el primer envío sigue en curso
+      dispatching.add(id);
       const select = document.getElementById('dispatch-driver-select');
-      const body = withDriver && select ? { driverId: select.value, manual } : {};
+      const body = withDriver && select ? { driverId: select.value, manual } : (reoffer ? { reoffer: true } : {});
       try {
         const res = await fetch('/api/pedidos/' + encodeURIComponent(id) + '/dispatch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
         const data = await res.json();
         if (res.status === 401) window.lockAdminApp();
-        if (!res.ok) throw new Error(data.error || 'No se pudo despachar.');
+        // Aunque el aviso falle, la API devuelve el pedido con el error del despacho para mostrarlo
         const index = ORDERS.findIndex(o => o.id === id);
-        if (index !== -1) ORDERS[index] = data.order;
-        renderKanban();
-        openOrderDetailModal(id);
-        const st = data.order.dispatch && data.order.dispatch.status;
-        showToast(st === 'failed' ? '⚠ n8n no respondió: coordina por WhatsApp y marca "Ya lo coordiné".' : 'Despacho de ' + id + ' registrado.');
-      } catch (error) { showToast(error.message); }
+        if (data.order && index !== -1) { ORDERS[index] = data.order; renderKanban(); openOrderDetailModal(id); }
+        if (!res.ok) throw new Error(data.error || 'No se pudo despachar.');
+        showToast(data.duplicate ? 'El aviso de ' + id + ' ya estaba enviado: no se repitió.' : 'Aviso de ' + id + ' aceptado por WhatsApp.');
+      } catch (error) { showToast('⚠ ' + error.message); }
+      finally { dispatching.delete(id); }
     }
 
     function dispatchToDriverWhatsApp(ordId) {
@@ -596,7 +690,9 @@ ${cobro}`;
       // Se envía al motorizado elegido (mensaje privado), nunca al grupo: lleva datos del cliente (RNF-03)
       const select = document.getElementById('dispatch-driver-select');
       const driver = DRIVERS.find(d => d.id === (select ? select.value : (ord.dispatch && ord.dispatch.driverId)));
-      const url = `https://wa.me/${driver ? '51' + driver.phone : ''}?text=${encodeURIComponent(msg)}`;
+      // wa.me cambia los emojis por "�" al redirigir: se quitan; el código y los acentos llegan intactos
+      const safe = msg.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, '').replace(/\uFE0F/g, '').replace(/^[ \t]+/gm, '');
+      const url = `https://wa.me/${driver ? '51' + driver.phone : ''}?text=${encodeURIComponent(safe)}`;
       window.open(url, '_blank');
       showToast(`📲 Comanda ${ord.id} preparada para WhatsApp`);
     }
@@ -683,7 +779,7 @@ ${cobro}`;
           <div class="ticket-footer">
             <div>********************************</div>
             <div>¡GRACIAS POR SU PREFERENCIA!</div>
-            <div>Tacna, Perú · WhatsApp: +51 912 266 950</div>
+            <div>Tacna, Perú · WhatsApp: ${escapeHtml(businessWhatsappLabel())}</div>
             <div>********************************</div>
           </div>
         </div>
@@ -698,6 +794,8 @@ ${cobro}`;
 window.handleKDSFilterChange = handleKDSFilterChange;
 window.resetKDSFilters = resetKDSFilters;
 window.renderKanban = renderKanban;
+window.resolveReceiptReview = resolveReceiptReview;
+window.loadReceiptReviews = loadReceiptReviews;
 window.isDigitalPay = isDigitalPay;
 window.payBadgeHtml = payBadgeHtml;
 window.verifyPayment = verifyPayment;

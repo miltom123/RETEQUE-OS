@@ -14,6 +14,23 @@ const cleanup = [];
 // Imagen JPEG mínima válida (firma FF D8 FF) para la constancia
 const JPEG = 'data:image/jpeg;base64,' + Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1, 0xff, 0xd9]).toString('base64');
 
+// WAHA simulado: registra los mensajes que la API le pide enviar (fail: responde 500)
+async function startWaha({ fail = false } = {}) {
+  const sent = [];
+  const server = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', c => { body += c; });
+    req.on('end', () => {
+      if (req.url.startsWith('/api/send')) sent.push({ url: req.url, ...JSON.parse(body || '{}') });
+      res.writeHead(fail ? 500 : 201, { 'Content-Type': 'application/json' });
+      res.end(fail ? '{"message":"sesión caída"}' : JSON.stringify({ id: 'true_' + sent.length }));
+    });
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  cleanup.push(() => server.close());
+  return { sent, url: `http://127.0.0.1:${server.address().port}` };
+}
+
 async function startN8n({ fail = false } = {}) {
   const events = [];
   const server = http.createServer((req, res) => {
@@ -65,7 +82,8 @@ const baseCart = (extra = {}) => ({
 
 async function run() {
   const n8n = await startN8n();
-  const t = await startApp({ RTQ_N8N_WEBHOOK_URL: n8n.url });
+  const waha = await startWaha();
+  const t = await startApp({ RTQ_N8N_WEBHOOK_URL: n8n.url, WAHA_URL: waha.url, WAHA_API_KEY: 'clave-waha', WAHA_GROUP_CHAT_ID: '120363000000000001@g.us' });
   const admin = await t.login('administrador');
 
   // RFI-01: registro, inicio de sesión y sesión firmada
@@ -138,7 +156,7 @@ async function run() {
   await t.call('/api/pedidos/' + code, { method: 'PATCH', headers: admin, body: { verifyPayment: true } });
   assert.equal((await t.call('/api/pedidos/' + code, { method: 'PATCH', headers: admin, body: { status: 'kitchen' } })).body.order.statusAt.kitchen.length > 0, true, 'Se registra la hora de cada estado');
 
-  // RFI-14: motorizados y despacho por n8n
+  // RFI-14: motorizados y despacho por WAHA (n8n solo alerta si nadie lo toma)
   assert.equal((await t.call('/api/drivers', { method: 'PUT', headers: await t.login('caja'), body: { drivers: [] } })).status, 403, 'Solo el administrador gestiona motorizados');
   assert.match((await t.call('/api/drivers', { method: 'PUT', headers: admin, body: { drivers: [{ name: 'Pepe', phone: '123' }] } })).body.error, /celular/);
   const drivers = await t.call('/api/drivers', { method: 'PUT', headers: admin, body: { drivers: [{ name: 'Pepe Moto', phone: '933111222' }, { name: 'Rosa Moto', phone: '944111222' }], dispatchAlertMinutes: 5 } });
@@ -147,8 +165,11 @@ async function run() {
   assert.equal(toDelivery.body.order.status, 'delivery');
   assert.equal(toDelivery.body.order.dispatch.status, 'offered');
   assert.equal(toDelivery.body.order.dispatch.takeTokenHash, undefined);
+  const groupMessage = waha.sent.find(m => m.chatId === '120363000000000001@g.us');
+  assert.ok(groupMessage, 'El aviso al grupo sale por WAHA');
+  for (const pii of ['Lucía', '912000111', 'Bolognesi']) assert.ok(!groupMessage.text.includes(pii), `RNF-03: el mensaje al grupo no lleva ${pii}`);
   const offer = n8n.events.find(e => e.event === 'dispatch.offered');
-  assert.ok(offer, 'n8n recibe la oferta para el grupo');
+  assert.ok(offer, 'n8n recibe la oferta para alertar si nadie la toma');
   assert.equal(offer.token, 'secreto-n8n');
   assert.equal(offer.alertAfterMinutes, 5, 'RNF-06: alerta a los 5 minutos por defecto');
   for (const pii of ['Lucía', '912000111', 'Bolognesi']) assert.ok(!JSON.stringify(offer).includes(pii), `RNF-03: el mensaje al grupo no lleva ${pii}`);
@@ -166,26 +187,27 @@ async function run() {
   const taken = await t.call('/api/dispatch/take', { method: 'POST', body: { o: take.get('o'), t: take.get('t'), phone: '933111222' } });
   assert.equal(taken.status, 200); assert.equal(taken.body.driver, 'Pepe Moto');
   assert.equal((await t.call('/api/dispatch/take', { method: 'POST', body: { o: take.get('o'), t: take.get('t'), phone: '944111222' } })).status, 400, 'El enlace sirve una sola vez');
-  const assigned = n8n.events.find(e => e.event === 'dispatch.assigned');
-  assert.equal(assigned.driver.phone, '51933111222', 'La comanda completa va solo al motorizado asignado');
+  const assigned = waha.sent.find(m => m.chatId === '51933111222@c.us');
+  assert.ok(assigned, 'La comanda completa va solo al motorizado asignado, por mensaje privado');
   assert.match(assigned.text, /Bolognesi/);
   assert.equal((await t.call(statusPath, { headers: { 'x-rtq-token': 'secreto-n8n' } })).body.assigned, true);
   assert.equal((await t.call('/api/pedidos/' + code)).body.driverAssigned, true);
 
-  // RNF-05: si n8n falla, el pedido igual avanza y queda para coordinar a mano
-  const down = await startApp({ RTQ_N8N_WEBHOOK_URL: (await startN8n({ fail: true })).url });
+  // RNF-05: si WAHA no acepta el aviso, el pedido conserva su estado y se puede coordinar a mano
+  const down = await startApp({ RTQ_N8N_WEBHOOK_URL: (await startN8n({ fail: true })).url, WAHA_URL: (await startWaha({ fail: true })).url, WAHA_API_KEY: 'clave-waha', WAHA_GROUP_CHAT_ID: '120363000000000001@g.us' });
   const downAdmin = await down.login('administrador');
   const cash = await down.call('/api/caja/pedidos', { method: 'POST', headers: downAdmin, body: { customer: 'Mario Caja', phone: '955111222', mode: 'delivery', payMethod: 'Efectivo', address: 'Jr. Zela 10', deliveryFee: 5, items: [{ productId: 'clasicos', qty: 1 }] } });
   const id = cash.body.order.id;
   await down.call('/api/pedidos/' + id, { method: 'PATCH', headers: downAdmin, body: { status: 'kitchen' } });
   const failed = await down.call('/api/pedidos/' + id, { method: 'PATCH', headers: downAdmin, body: { status: 'delivery' } });
-  assert.equal(failed.status, 200); assert.equal(failed.body.order.status, 'delivery');
-  assert.equal(failed.body.order.dispatch.status, 'failed'); assert.match(failed.body.order.dispatch.lastError, /n8n/);
+  assert.equal(failed.status, 502); assert.equal(failed.body.order.status, 'kitchen', 'Sin aviso aceptado el pedido sigue en cocina');
+  assert.equal(failed.body.order.dispatch.status, 'failed'); assert.match(failed.body.order.dispatch.lastError, /WAHA/);
   await down.call('/api/drivers', { method: 'PUT', headers: downAdmin, body: { drivers: [{ id: 'mot_1', name: 'Pepe Moto', phone: '933111222' }] } });
   const manual = await down.call(`/api/pedidos/${id}/dispatch`, { method: 'POST', headers: downAdmin, body: { driverId: 'mot_1', manual: true } });
   assert.equal(manual.body.order.dispatch.status, 'manual'); assert.equal(manual.body.order.dispatch.driverName, 'Pepe Moto');
   const reloaded = createApp({ dataDir: down.dataDir, logger: silent, storage: STORAGE });
   assert.equal((await reloaded.repos.orders.getById(id)).dispatch.status, 'manual', 'El despacho manual persiste tras reiniciar');
+  assert.equal((await down.call('/api/pedidos/' + id, { method: 'PATCH', headers: downAdmin, body: { status: 'delivery' } })).body.order.status, 'delivery', 'Coordinado a mano ya puede salir a reparto');
 
   // RNF-02: el panel no puede fijar precios de productos del catálogo
   const panel = await t.call('/api/pedidos', { method: 'POST', headers: admin, body: { customer: 'Panel', items: [{ productId: 'clasicos', name: 'X', qty: 2, price: 0.01 }], total: 0.01 } });

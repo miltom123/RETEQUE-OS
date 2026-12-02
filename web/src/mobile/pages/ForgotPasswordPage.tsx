@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Mail, KeyRound, ArrowRight, CheckCircle2, ArrowLeft } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
-import { siteConfig } from '../../config/site';
+import { buildWhatsAppUrl } from '../../lib/whatsapp';
 import { EMAIL_MAX, MESSAGES, isValidEmail, sanitizeEmailInput } from '../../lib/validation';
 
 export const ForgotPasswordPage: React.FC = () => {
@@ -43,7 +43,7 @@ export const ForgotPasswordPage: React.FC = () => {
               </p>
             </div>
             <a
-              href={`https://wa.me/${siteConfig.whatsappInternational}?text=${encodeURIComponent(`Hola, olvidé la contraseña de mi cuenta ${email.trim()}`)}`}
+              href={buildWhatsAppUrl(`Hola, olvidé la contraseña de mi cuenta ${email.trim()}`)}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 w-full justify-center h-11 bg-[#16B959] text-white font-bold text-xs rounded-xl shadow-md"

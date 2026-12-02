@@ -128,12 +128,16 @@ async function handleOrders({ req, res, pathname, parsedUrl, currentUser }, { re
         }
         // Con JSON el pedido leído es el mismo objeto que se actualiza: se guarda el estado anterior antes
         const previousStatus = order ? order.status : null;
-        let updated = await repos.orders.updateStatus(orderId, body.status);
-        // Al salir a reparto se avisa a n8n; si falla, el estado ya quedó guardado y el panel ofrece coordinar a mano
-        const assigned = updated && updated.dispatch && ['assigned', 'manual', 'offered'].includes(updated.dispatch.status);
-        if (updated && body.status === 'delivery' && updated.mode === 'delivery' && !assigned) {
-          try { updated = await dispatcher.offer(updated); } catch (error) { logger.warn(`[DESPACHO] ${orderId}: no se pudo registrar el despacho.`); }
+        // Un delivery solo pasa a reparto cuando WAHA aceptó el aviso a los motorizados (o ya se coordinó a mano).
+        // Si el aviso falla, el pedido conserva su estado y el panel muestra el error para reintentar.
+        const accepted = order && order.dispatch && ['assigned', 'manual', 'offered'].includes(order.dispatch.status);
+        if (order && body.status === 'delivery' && order.mode === 'delivery' && order.status !== 'delivery' && !accepted) {
+          const result = await dispatcher.offer(order);
+          if (!result.accepted) {
+            return sendJson(res, result.busy ? 409 : 502, { ok: false, error: `No se pudo avisar a los motorizados: ${result.error}`, order: staffOrderView(result.order) });
+          }
         }
+        let updated = await repos.orders.updateStatus(orderId, body.status);
         if (updated && previousStatus && previousStatus !== updated.status && whatsapp) {
           whatsapp.statusChanged(updated).catch(() => logger.warn(`[WHATSAPP] ${orderId}: no se pudo avisar el cambio de estado.`));
         }

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { buildWhatsAppUrl } from '../../lib/whatsapp';
 import {
   User,
   Phone,
@@ -337,7 +338,7 @@ export const ProfilePage: React.FC = () => {
           </div>
         </div>
         <a
-          href="https://wa.me/51952000000?text=Hola%20Reteque%C3%B1os%2C%20tengo%20una%20consulta"
+          href={buildWhatsAppUrl('Hola Retequeños, tengo una consulta')}
           target="_blank"
           rel="noopener noreferrer"
           className="h-9 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 shadow-sm transition"

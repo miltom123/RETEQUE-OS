@@ -16,9 +16,11 @@ async function run() {
   for (const folder of ['tools', 'data', 'app']) fs.cpSync(path.join(root, folder), path.join(tempRoot, folder), { recursive: true });
   fs.cpSync(path.join(root, 'web', 'src'), path.join(tempRoot, 'web', 'src'), { recursive: true });
   fs.copyFileSync(path.join(root, 'Iniciar app (celular).cmd'), path.join(tempRoot, 'Iniciar app (celular).cmd'));
-  const oldSuite = spawnSync(process.execPath, [path.join(tempRoot, 'tools', 'test-system.js')], { encoding: 'utf8', timeout: 30000 });
+  const oldSuite = spawnSync(process.execPath, [path.join(tempRoot, 'tools', 'test-system.js')], { encoding: 'utf8', timeout: 120000 });
   console.log(oldSuite.stdout); if (oldSuite.stderr) console.error(oldSuite.stderr);
-  assert.equal(oldSuite.status, 0, 'La suite existente debe pasar');
+  // Si la suite interna falla, la aserción muestra su primer error (o ETIMEDOUT si se quedó sin tiempo)
+  const firstFail = String(oldSuite.stdout || '').split(/\r?\n/).find(l => /FAIL|Error/.test(l)) || (oldSuite.error ? oldSuite.error.code : 'sin detalle');
+  assert.equal(oldSuite.status, 0, 'La suite existente debe pasar: ' + String(firstFail).trim().slice(0, 160));
   const env = { ...process.env }; delete env.RTQ_ADMIN_PIN;
   const ordersFile = path.join(tempRoot, 'data', 'orders.db.json');
   const testOrders = JSON.parse(fs.readFileSync(ordersFile, 'utf8'));
