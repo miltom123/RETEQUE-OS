@@ -8,7 +8,7 @@ export const PASTELITOS_PRODUCTS: Product[] = [
     name: 'Pastelito de Queso',
     category: 'pastelitos',
     description: 'Pastelito relleno de queso artesanal crujiente',
-    image: '/assets/promos/antojo-criollo.jpg',
+    image: '/assets/products/pastelitos/pastelito-queso.jpg',
     basePrice: 3.50,
   },
   {
@@ -17,7 +17,7 @@ export const PASTELITOS_PRODUCTS: Product[] = [
     name: 'Pastelito Jamón y Queso',
     category: 'pastelitos',
     description: 'Pastelito relleno de jamón seleccionado y queso derretido',
-    image: '/assets/promos/antojo-criollo.jpg',
+    image: '/assets/products/pastelitos/pastelito-jamon-queso.jpg',
     basePrice: 4.00,
   },
   {
@@ -26,7 +26,7 @@ export const PASTELITOS_PRODUCTS: Product[] = [
     name: 'Pastelito Pizza',
     category: 'pastelitos',
     description: 'Pastelito estilo pizza con mozarella, salsa y orégano',
-    image: '/assets/promos/antojo-criollo.jpg',
+    image: '/assets/products/pastelitos/pastelito-pizza.jpg',
     basePrice: 4.50,
   },
   {
@@ -35,7 +35,7 @@ export const PASTELITOS_PRODUCTS: Product[] = [
     name: 'Pastelito Pollo deshilachado',
     category: 'pastelitos',
     description: 'Pastelito con jugoso pollo sazonado',
-    image: '/assets/promos/antojo-criollo.jpg',
+    image: '/assets/products/pastelitos/pastelito-pollo.jpg',
     basePrice: 4.50,
   },
   {
@@ -44,7 +44,7 @@ export const PASTELITOS_PRODUCTS: Product[] = [
     name: 'Pastelito Carne deshilachada',
     category: 'pastelitos',
     description: 'Pastelito con carne mechada tierna y bien aderezada',
-    image: '/assets/promos/antojo-criollo.jpg',
+    image: '/assets/products/pastelitos/pastelito-carne.jpg',
     basePrice: 4.50,
   },
 

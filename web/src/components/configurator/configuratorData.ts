@@ -56,14 +56,14 @@ export const DRINKS: DrinkOption[] = [
   { id: 'inka-cola-600', name: 'Inka Cola 600 ml', extraPrice: 0, image: '/assets/products/bebidas/bebida.svg' },
   { id: 'coca-cola-600', name: 'Coca-Cola 600 ml', extraPrice: 0, image: '/assets/products/bebidas/coca-cola-600ml.jpg' },
   { id: 'pepsi-1l', name: 'Pepsi 1 Litro', extraPrice: 2.00, image: '/assets/products/bebidas/bebida.svg' },
-  { id: 'chicha-morada', name: 'Chicha Morada Artesanal 1/2 L', extraPrice: 3.00, image: '/assets/products/bebidas/bebida.svg' },
+  { id: 'chicha-morada', name: 'Chicha Morada Artesanal 1/2 L', extraPrice: 3.00, image: '/assets/products/bebidas/chicha-morada.jpg' },
 ];
 
 // Extra upgrades
 export const UPGRADES: UpgradeOption[] = [
   { id: 'extra-10-queso', name: '10 Tequeños de Queso adicionales', price: 16.00, image: '/assets/products/tequenos/queso.jpg' },
-  { id: 'extra-pastelito-queso', name: 'Pastelito de Queso crujiente', price: 3.50, image: '/assets/promos/antojo-criollo.jpg' },
-  { id: 'extra-pastelito-jamon', name: 'Pastelito Jamón y Queso', price: 4.00, image: '/assets/promos/antojo-criollo.jpg' },
+  { id: 'extra-pastelito-queso', name: 'Pastelito de Queso crujiente', price: 3.50, image: '/assets/products/pastelitos/pastelito-queso.jpg' },
+  { id: 'extra-pastelito-jamon', name: 'Pastelito Jamón y Queso', price: 4.00, image: '/assets/products/pastelitos/pastelito-jamon-queso.jpg' },
   { id: 'extra-crema-mayo', name: 'Crema Mayonesa de ajo extra 2 oz', price: 2.00, image: '/assets/products/cremas/mayonesa-ajo.jpg' },
   { id: 'extra-crema-tocino', name: 'Crema Salsa tocino extra 2 oz', price: 2.00, image: '/assets/products/cremas/salsa-tocino.jpg' },
   { id: 'extra-crema-palta', name: 'Crema Mayopalta extra 2 oz', price: 2.00, image: '/assets/products/cremas/mayopalta.jpg' },

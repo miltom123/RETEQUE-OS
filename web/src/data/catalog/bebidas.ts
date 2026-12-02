@@ -50,7 +50,7 @@ export const BEBIDAS_PRODUCTS: Product[] = [
     category: 'bebidas',
     subcategory: 'artesanales',
     description: 'Chicha morada artesanal con fruta y canela',
-    image: '/assets/products/bebidas/bebida.svg',
+    image: '/assets/products/bebidas/chicha-morada.jpg',
     basePrice: 8.00,
   },
   {
@@ -60,7 +60,7 @@ export const BEBIDAS_PRODUCTS: Product[] = [
     category: 'bebidas',
     subcategory: 'artesanales',
     description: 'Chicha morada artesanal en jarra de 1L',
-    image: '/assets/products/bebidas/bebida.svg',
+    image: '/assets/products/bebidas/chicha-morada.jpg',
     basePrice: 15.00,
   },
   {
@@ -70,7 +70,7 @@ export const BEBIDAS_PRODUCTS: Product[] = [
     category: 'bebidas',
     subcategory: 'artesanales',
     description: 'Limonada fresca natural',
-    image: '/assets/products/bebidas/bebida.svg',
+    image: '/assets/products/bebidas/limonada.jpg',
     basePrice: 8.00,
   },
   {
@@ -80,7 +80,7 @@ export const BEBIDAS_PRODUCTS: Product[] = [
     category: 'bebidas',
     subcategory: 'artesanales',
     description: 'Limonada fresca natural de 1L',
-    image: '/assets/products/bebidas/bebida.svg',
+    image: '/assets/products/bebidas/limonada.jpg',
     basePrice: 15.00,
   },
   {
@@ -90,7 +90,7 @@ export const BEBIDAS_PRODUCTS: Product[] = [
     category: 'bebidas',
     subcategory: 'artesanales',
     description: 'Botella de agua purificada',
-    image: '/assets/products/bebidas/bebida.svg',
+    image: '/assets/products/bebidas/agua-mineral.jpg',
     basePrice: 4.50,
   },
   {
@@ -100,7 +100,7 @@ export const BEBIDAS_PRODUCTS: Product[] = [
     category: 'bebidas',
     subcategory: 'calientes',
     description: 'Manzanilla, anís o té caliente',
-    image: '/assets/products/bebidas/bebida.svg',
+    image: '/assets/products/bebidas/infusiones.jpg',
     basePrice: 3.50,
   },
 
