@@ -512,6 +512,15 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
     });
   }
 
+  /** Aviso interno al operador (fallos de n8n, pedido sin motorizado): sale al celular del negocio, con clave para no repetirse. */
+  async function alertOperator({ text, idempotencyKey }) {
+    const cfg = (await repos.config.get()) || {};
+    const digits = String(cfg.operatorPhone || cfg.whatsappInternational || '').replace(/D/g, '');
+    const waId = waIdOfPhone(digits) || (WA_ID_RE.test(digits) ? digits : null);
+    if (!waId) throw new WhatsAppError('Falta el celular del operador en la configuración.', 409, 'no_operator');
+    return send({ waId, text, idempotencyKey });
+  }
+
   const orderPaymentInfo = async () => {
     const storeConfig = (await repos.config.get()) || {};
     return storeConfig.yape ? { numero: storeConfig.yape.number, titular: storeConfig.yape.holder } : null;
@@ -524,7 +533,7 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
     catch (error) { if (error.status === 400) throw new WhatsAppError('Evento inválido.', 400, 'invalid'); throw error; }
   }
 
-  return { config, isServiceRequest, handleInbound, confirmOrder, context, setHandoff, send, sessionState, statusChanged, converse, cartaPublic };
+  return { config, isServiceRequest, handleInbound, confirmOrder, context, setHandoff, send, alertOperator, sessionState, statusChanged, converse, cartaPublic };
 }
 
 module.exports = { createWhatsApp, verifySignature, parseWebhook, findOrderCode, waIdOfPhone, WhatsAppError };

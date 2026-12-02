@@ -59,11 +59,13 @@ En el equipo anterior pasaron todas las suites hasta `test-requirements`. `test-
    ```bash
    cd /opt/reteque-os && git pull --ff-only && git log --oneline -1
    cd deploy/aws && sudo docker compose up -d --build api
+   sudo docker compose exec -T n8n n8n import:workflow --input=/workflows/aviso-errores.workflow.json
    sudo docker compose exec -T n8n n8n import:workflow --input=/workflows/whatsapp-pedidos.workflow.json
    sudo docker compose exec -T n8n n8n import:workflow --input=/workflows/despacho-motorizado.workflow.json
    sudo docker compose exec -T n8n n8n publish:workflow --id=rtqPedidosWhatsapp
+   sudo docker compose exec -T n8n n8n publish:workflow --id=rtqDespachoMotorizado
    sudo docker compose restart n8n
-   curl -s -o /dev/null -w '%{http_code}\n' -X POST https://n8n.13-184-206-47.sslip.io/webhook/rtq-whatsapp -H 'Content-Type: application/json' -d '{}'   # debe dar 200
+   curl -s -o /dev/null -w '%{http_code}\n' -X POST https://n8n.13-184-206-47.sslip.io/webhook/rtq-whatsapp -H 'Content-Type: application/json' -d '{}'   # sin token debe dar 401 (con el token correcto, 200)
    bash waha-sesion.sh   # debe decir WORKING
    ```
 

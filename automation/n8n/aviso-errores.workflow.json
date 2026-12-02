@@ -1,0 +1,95 @@
+{
+  "id": "rtqAvisoErrores",
+  "name": "RETEQUE-OS · Aviso de errores",
+  "nodes": [
+    {
+      "id": "rtq-err-1",
+      "name": "Un flujo falló",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "rtq-err-2",
+      "name": "Armar aviso",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const e = $input.first().json || {};\nconst exec = e.execution || {};\nconst flow = (e.workflow || {}).name || 'un flujo';\nconst step = exec.lastNodeExecuted ? ' en «' + exec.lastNodeExecuted + '»' : '';\nconst why = exec.error && exec.error.message ? ' ' + String(exec.error.message).slice(0, 160) : '';\nconst text = '⚠ Falló ' + flow + step + '.' + why + (exec.id ? ' (ejecución ' + exec.id + ')' : '');\nreturn [{ json: { text, key: 'error-n8n-' + String(exec.id || Date.now()).replace(/[^A-Za-z0-9._:@-]/g, '_').slice(0, 100) } }];"
+      }
+    },
+    {
+      "id": "rtq-err-3",
+      "name": "Avisar al operador",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.RTQ_API_URL }}/api/internal/whatsapp/alert",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-rtq-token",
+              "value": "={{ $env.RTQ_N8N_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.text, idempotencyKey: $json.key }) }}",
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 4000
+    }
+  ],
+  "connections": {
+    "Un flujo falló": {
+      "main": [
+        [
+          {
+            "node": "Armar aviso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar aviso": {
+      "main": [
+        [
+          {
+            "node": "Avisar al operador",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "pinData": {}
+}

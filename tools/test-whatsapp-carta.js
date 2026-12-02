@@ -139,13 +139,13 @@ async function run() {
   const workflow = JSON.parse(fs.readFileSync(path.join(root, 'automation/n8n/whatsapp-pedidos.workflow.json'), 'utf8'));
   const prepare = workflow.nodes.find(n => n.name === 'Preparar mensaje').parameters.jsCode;
   const out = vm.runInNewContext(`(function(){${prepare}})()`, {
-    $input: { first: () => ({ json: { reply: 'Aquí tienes nuestra carta', attachment: 'carta' } }) },
+    $input: { first: () => ({ json: { statusCode: 200, body: { reply: 'Aquí tienes nuestra carta', attachment: 'carta' } } }) },
     $: () => ({ first: () => ({ json: { body: { waId, messageId: `false_${waId}@c.us_N8N`, activeOrderId: null } } }) }),
   });
   assert.equal(out[0].json.attachment, 'carta');
   assert.match(out[0].json.key, /^conv-false_\d+@c\.us_N8N$/);
   const sendNode = workflow.nodes.find(n => n.name === 'Enviar por WhatsApp');
-  assert.match(sendNode.parameters.jsonBody, /attachment: \$json\.attachment/);
+  assert.match(sendNode.parameters.jsonBody, /attachment: m.attachment/);
 
   console.log('Carta por WhatsApp: las tres frases reciben el PDF, estado y código siguen su ruta, evento repetido una sola vez, respaldo con enlace y flujo de n8n: PASS');
 }

@@ -5,6 +5,7 @@
  *   GET  /api/internal/whatsapp/context/:waId     (n8n) pedido ligado y atención humana
  *   POST /api/internal/whatsapp/confirm           (n8n) { code, waId } confirma el pedido web
  *   POST /api/internal/whatsapp/send              (n8n) { waId, text, orderId?, idempotencyKey }
+ *   POST /api/internal/whatsapp/alert             (n8n) { text, idempotencyKey } avisa al operador del negocio
  *   POST /api/internal/whatsapp/handoff           (n8n) { waId, active } pausa o reactiva el bot
  *   POST /api/internal/whatsapp/converse          (n8n) el evento del mensaje; devuelve { reply, handoff } redactado por la IA
  * Las rutas internas exigen la cabecera x-rtq-token = RTQ_N8N_TOKEN, igual que el despacho.
@@ -59,6 +60,7 @@ async function handleWhatsapp({ req, res, pathname }, { whatsapp, logger }) {
     if (pathname === '/api/internal/whatsapp/confirm') return sendJson(res, 200, await whatsapp.confirmOrder(body.code, body.waId));
     // n8n solo escribe a clientes (waId); los grupos los usa el despacho desde la API
     if (pathname === '/api/internal/whatsapp/send') return sendJson(res, 200, await whatsapp.send({ waId: body.waId, chatId: /^\d{8,15}@lid$/.test(String(body.chatId || '')) ? body.chatId : undefined, text: body.text, orderId: body.orderId, idempotencyKey: body.idempotencyKey, attachment: body.attachment || undefined }));
+    if (pathname === '/api/internal/whatsapp/alert') return sendJson(res, 200, await whatsapp.alertOperator({ text: body.text, idempotencyKey: body.idempotencyKey }));
     if (pathname === '/api/internal/whatsapp/handoff') return sendJson(res, 200, await whatsapp.setHandoff(body.waId, body.active));
     if (pathname === '/api/internal/whatsapp/converse') return sendJson(res, 200, await whatsapp.converse(body));
     return sendJson(res, 404, { error: 'Ruta no encontrada.' });

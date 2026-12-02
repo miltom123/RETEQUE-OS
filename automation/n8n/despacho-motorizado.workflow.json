@@ -3,13 +3,7 @@
   "name": "RETEQUE-OS · Despacho al motorizado",
   "nodes": [
     {
-      "parameters": {
-        "httpMethod": "POST",
-        "path": "rtq-despacho",
-        "responseMode": "onReceived",
-        "options": {}
-      },
-      "id": "a1",
+      "id": "rtq-dsp-1",
       "name": "Evento RETEQUE-OS",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
@@ -17,19 +11,33 @@
         0,
         300
       ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rtq-despacho",
+        "responseMode": "responseNode",
+        "options": {}
+      },
       "webhookId": "rtq-despacho"
     },
     {
+      "id": "rtq-dsp-2",
+      "name": "Token válido",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
       "parameters": {
         "conditions": {
           "options": {
             "caseSensitive": true,
-            "typeValidation": "strict"
+            "typeValidation": "loose"
           },
           "conditions": [
             {
-              "id": "c1",
-              "leftValue": "={{ $json.headers['x-rtq-token'] }}",
+              "id": "t1",
+              "leftValue": "={{ $json.headers[\"x-rtq-token\"] }}",
               "rightValue": "={{ $env.RTQ_N8N_TOKEN }}",
               "operator": {
                 "type": "string",
@@ -40,17 +48,51 @@
           "combinator": "and"
         },
         "options": {}
-      },
-      "id": "a2",
-      "name": "Token válido",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2,
-      "position": [
-        220,
-        300
-      ]
+      }
     },
     {
+      "id": "rtq-dsp-3",
+      "name": "Responder 200",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        240
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "rtq-dsp-4",
+      "name": "Responder 401",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        440
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: \"Token de servicio inválido.\" }) }}",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    },
+    {
+      "id": "rtq-dsp-5",
+      "name": "Tipo de evento",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        660,
+        300
+      ],
       "parameters": {
         "rules": {
           "values": [
@@ -58,10 +100,11 @@
               "conditions": {
                 "options": {
                   "caseSensitive": true,
-                  "typeValidation": "strict"
+                  "typeValidation": "loose"
                 },
                 "conditions": [
                   {
+                    "id": "e1",
                     "leftValue": "={{ $json.body.event }}",
                     "rightValue": "dispatch.offered",
                     "operator": {
@@ -79,10 +122,11 @@
               "conditions": {
                 "options": {
                   "caseSensitive": true,
-                  "typeValidation": "strict"
+                  "typeValidation": "loose"
                 },
                 "conditions": [
                   {
+                    "id": "e2",
                     "leftValue": "={{ $json.body.event }}",
                     "rightValue": "dispatch.assigned",
                     "operator": {
@@ -99,34 +143,34 @@
           ]
         },
         "options": {}
-      },
-      "id": "a3",
-      "name": "Tipo de evento",
-      "type": "n8n-nodes-base.switch",
-      "typeVersion": 3,
-      "position": [
-        440,
-        300
-      ]
+      }
     },
     {
-      "parameters": {
-        "amount": "={{ $('Evento RETEQUE-OS').item.json.body.alertAfterMinutes || 5 }}",
-        "unit": "minutes"
-      },
-      "id": "a5",
+      "id": "rtq-dsp-6",
       "name": "Esperar plazo para tomarlo",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
         900,
-        180
+        300
       ],
+      "parameters": {
+        "amount": "={{ $('Evento RETEQUE-OS').first().json.body.alertAfterMinutes || 5 }}",
+        "unit": "minutes"
+      },
       "webhookId": "rtq-espera"
     },
     {
+      "id": "rtq-dsp-7",
+      "name": "¿Alguien lo tomó? 1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        300
+      ],
       "parameters": {
-        "url": "={{ $('Evento RETEQUE-OS').item.json.body.statusUrl }}",
+        "url": "={{ $('Evento RETEQUE-OS').first().json.body.statusUrl }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -138,16 +182,19 @@
         },
         "options": {}
       },
-      "id": "a6",
-      "name": "¿Alguien lo tomó?",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1120,
-        180
-      ]
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
+      "id": "rtq-dsp-8",
+      "name": "Nadie lo tomó 1",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1340,
+        300
+      ],
       "parameters": {
         "conditions": {
           "options": {
@@ -156,7 +203,7 @@
           },
           "conditions": [
             {
-              "id": "c2",
+              "id": "a1",
               "leftValue": "={{ $json.assigned }}",
               "rightValue": false,
               "operator": {
@@ -165,7 +212,7 @@
               }
             },
             {
-              "id": "c3",
+              "id": "s1",
               "leftValue": "={{ $json.orderStatus }}",
               "rightValue": "delivery",
               "operator": {
@@ -177,42 +224,178 @@
           "combinator": "and"
         },
         "options": {}
-      },
-      "id": "a7",
-      "name": "Nadie lo tomó",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2,
-      "position": [
-        1340,
-        180
-      ]
+      }
     },
     {
+      "id": "rtq-dsp-9",
+      "name": "Armar aviso 1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        240
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const ev = $('Evento RETEQUE-OS').first().json.body;\nconst id = $input.first().json.orderId;\nreturn [{ json: { text: '⚠ Nadie tomó el pedido ' + id + ' en ' + ev.alertAfterMinutes + ' min. Asígnalo desde el panel (KDS > Ver detalle > Despacho).', key: 'despacho-alerta-' + id + '-1' } }];"
+      }
+    },
+    {
+      "id": "rtq-dsp-10",
+      "name": "Alertar al operador 1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1780,
+        240
+      ],
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.WAHA_URL }}/api/sendText",
+        "url": "={{ $env.RTQ_API_URL }}/api/internal/whatsapp/alert",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
-              "name": "X-Api-Key",
-              "value": "={{ $env.WAHA_API_KEY }}"
+              "name": "x-rtq-token",
+              "value": "={{ $env.RTQ_N8N_TOKEN }}"
             }
           ]
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ session: $env.WAHA_SESSION || 'default', chatId: $('Evento RETEQUE-OS').item.json.body.operatorPhone + '@c.us', text: '⚠ Nadie tomó el pedido ' + $json.orderId + ' en ' + $json.alertAfterMinutes + ' min. Asígnalo desde el panel (KDS > Ver detalle > Despacho).' }) }}",
+        "jsonBody": "={{ JSON.stringify({ text: $json.text, idempotencyKey: $json.key }) }}",
         "options": {}
       },
-      "id": "a8",
-      "name": "Alertar al operador",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 4000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "rtq-dsp-11",
+      "name": "Esperar otro plazo",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2220,
+        300
+      ],
+      "parameters": {
+        "amount": "={{ $('Evento RETEQUE-OS').first().json.body.alertAfterMinutes || 5 }}",
+        "unit": "minutes"
+      },
+      "webhookId": "rtq-espera-2"
+    },
+    {
+      "id": "rtq-dsp-12",
+      "name": "¿Alguien lo tomó? 2",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1560,
-        120
-      ]
+        2440,
+        300
+      ],
+      "parameters": {
+        "url": "={{ $('Evento RETEQUE-OS').first().json.body.statusUrl }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-rtq-token",
+              "value": "={{ $env.RTQ_N8N_TOKEN }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "rtq-dsp-13",
+      "name": "Nadie lo tomó 2",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2660,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "a2",
+              "leftValue": "={{ $json.assigned }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "s2",
+              "leftValue": "={{ $json.orderStatus }}",
+              "rightValue": "delivery",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "rtq-dsp-14",
+      "name": "Armar aviso 2",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2880,
+        240
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const ev = $('Evento RETEQUE-OS').first().json.body;\nconst id = $input.first().json.orderId;\nreturn [{ json: { text: '🚨 URGENTE: el pedido ' + id + ' lleva ' + (ev.alertAfterMinutes * 2) + ' min sin motorizado. Asígnalo ya desde el panel o llama a un motorizado.', key: 'despacho-alerta-' + id + '-2' } }];"
+      }
+    },
+    {
+      "id": "rtq-dsp-15",
+      "name": "Alertar al operador 2",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3100,
+        240
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.RTQ_API_URL }}/api/internal/whatsapp/alert",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-rtq-token",
+              "value": "={{ $env.RTQ_N8N_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.text, idempotencyKey: $json.key }) }}",
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 4000,
+      "onError": "continueRegularOutput"
     }
   ],
   "connections": {
@@ -231,12 +414,29 @@
       "main": [
         [
           {
-            "node": "Tipo de evento",
+            "node": "Responder 200",
             "type": "main",
             "index": 0
           }
         ],
-        []
+        [
+          {
+            "node": "Responder 401",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Responder 200": {
+      "main": [
+        [
+          {
+            "node": "Tipo de evento",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
     "Tipo de evento": {
@@ -255,39 +455,113 @@
       "main": [
         [
           {
-            "node": "¿Alguien lo tomó?",
+            "node": "¿Alguien lo tomó? 1",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "¿Alguien lo tomó?": {
+    "¿Alguien lo tomó? 1": {
       "main": [
         [
           {
-            "node": "Nadie lo tomó",
+            "node": "Nadie lo tomó 1",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Nadie lo tomó": {
+    "Nadie lo tomó 1": {
       "main": [
         [
           {
-            "node": "Alertar al operador",
+            "node": "Armar aviso 1",
             "type": "main",
             "index": 0
           }
         ],
         []
       ]
+    },
+    "Armar aviso 1": {
+      "main": [
+        [
+          {
+            "node": "Alertar al operador 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alertar al operador 1": {
+      "main": [
+        [
+          {
+            "node": "Esperar otro plazo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Esperar otro plazo": {
+      "main": [
+        [
+          {
+            "node": "¿Alguien lo tomó? 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Alguien lo tomó? 2": {
+      "main": [
+        [
+          {
+            "node": "Nadie lo tomó 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nadie lo tomó 2": {
+      "main": [
+        [
+          {
+            "node": "Armar aviso 2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Armar aviso 2": {
+      "main": [
+        [
+          {
+            "node": "Alertar al operador 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
+  "active": false,
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "errorWorkflow": "rtqAvisoErrores"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
   },
   "pinData": {}
 }

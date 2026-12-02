@@ -271,22 +271,51 @@ async function run() {
   // Los avisos de estado siguen siendo plantillas fijas de n8n
   const workflow = JSON.parse(fs.readFileSync(path.join(root, 'automation', 'n8n', 'whatsapp-pedidos.workflow.json'), 'utf8'));
   const codeOf = name => workflow.nodes.find(n => n.name === name).parameters.jsCode;
-  const runNode = (name, { ev }) => new Function('$json', '$', '$input', codeOf(name))({}, () => ({ item: { json: { body: ev } } }), { first: () => ({ json: { body: ev } }) });
+  const runNode = (name, { ev }) => new Function('$json', '$', '$input', codeOf(name))({}, () => ({ item: { json: { body: ev } }, first: () => ({ json: { body: ev } }) }), { first: () => ({ json: { body: ev } }) });
   const kitchenText = runNode('Redactar estado', { ev: statusEvent.body });
   assert.equal(kitchenText.length, 1); assert.match(kitchenText[0].json.text, /en cocina/);
   assert.equal(kitchenText[0].json.key, `estado-${code}-kitchen`, 'La clave evita avisar dos veces el mismo estado');
-  assert.deepEqual(runNode('Redactar estado', { ev: { ...statusEvent.body, status: 'new' } }), [], 'En estados sin aviso no se envía nada');
+  assert.match(runNode('Redactar estado', { ev: { ...statusEvent.body, status: 'new' } })[0].json.text, /Confirmamos tu pedido/, 'Al confirmarse el pedido el cliente recibe aviso');
+  assert.deepEqual(runNode('Redactar estado', { ev: { ...statusEvent.body, status: 'pending_confirmation' } }), [], 'En estados sin aviso no se envía nada');
+  assert.equal(runNode('Redactar estado', { ev: { ...statusEvent.body, chatId: '123456789012345@lid' } })[0].json.chatId, '123456789012345@lid', 'Un número oculto conserva su chat');
   const sendNode = workflow.nodes.find(n => n.name === 'Enviar por WhatsApp');
   assert.ok(sendNode.parameters.url.endsWith('/api/internal/whatsapp/send'));
-  assert.equal(sendNode.retryOnFail, true, 'El envío reintenta con la misma clave'); assert.equal(sendNode.maxTries, 3);
+  // Reintento solo cuando sirve: red caída, tiempo agotado o 5xx; un 4xx no se repite y avisa al operador
+  assert.equal(sendNode.onError, 'continueRegularOutput');
+  assert.equal(workflow.nodes.find(n => n.name === 'Enviar por WhatsApp: ¿vale reintentar?').parameters.conditions.conditions[0].leftValue, '={{ !$json.statusCode || $json.statusCode >= 500 }}');
+  assert.ok(workflow.nodes.some(n => n.name === 'Enviar por WhatsApp: reintento'));
   assert.ok(!JSON.stringify(sendNode.parameters).includes('template'), 'Sin plantillas');
+  // El webhook responde 401 con token inválido (antes respondía 200 siempre)
+  assert.equal(workflow.nodes.find(n => n.name === 'Evento RETEQUE-OS').parameters.responseMode, 'responseNode');
+  assert.equal(workflow.nodes.find(n => n.name === 'Responder 401').parameters.options.responseCode, 401);
+  assert.equal(workflow.settings.errorWorkflow, 'rtqAvisoErrores');
+  const graph = (w, name) => {
+    const names = new Set(w.nodes.map(n => n.name));
+    for (const [from, c] of Object.entries(w.connections)) { assert.ok(names.has(from), name + ': origen desconocido ' + from); for (const out of c.main) for (const l of out) assert.ok(names.has(l.node), name + ': destino desconocido ' + l.node); }
+  };
+  graph(workflow, 'pedidos');
+  const failNote = runNode('Aviso: falló el envío', { ev: { ...statusEvent.body, waId: '51987654321' } });
+  assert.match(failNote[0].json.text, /No se pudo enviar/); assert.match(failNote[0].json.key, /^fallo-envio-/);
   assert.ok(!JSON.stringify(workflow).match(/sb_secret|EAA[A-Za-z0-9]{20}/), 'El flujo no lleva claves');
   const dispatch = JSON.parse(fs.readFileSync(path.join(root, 'automation', 'n8n', 'despacho-motorizado.workflow.json'), 'utf8'));
-  const dispatchSends = dispatch.nodes.filter(n => /sendText/.test(n.parameters.url || ''));
-  // Los avisos al grupo y la comanda los manda la API (con idempotencia); n8n solo alerta al operador si nadie lo toma
-  assert.equal(dispatchSends.length, 1, 'El flujo de despacho solo manda la alerta al operador');
-  assert.ok(dispatch.nodes.some(n => n.name === 'Alertar al operador'));
-  for (const n of dispatchSends) assert.ok(JSON.stringify(n.parameters).includes('WAHA_API_KEY'));
+  graph(dispatch, 'despacho');
+  // Los avisos al grupo y la comanda los manda la API (con idempotencia); n8n solo alerta al operador si nadie lo toma,
+  // dos veces (normal y urgente) y siempre por la API, nunca directo a WAHA
+  assert.equal(dispatch.nodes.filter(n => /sendText/.test(n.parameters.url || '')).length, 0, 'El despacho ya no llama a WAHA directo');
+  assert.ok(!JSON.stringify(dispatch).includes('WAHA_API_KEY'));
+  assert.equal(dispatch.nodes.filter(n => /whatsapp[/]alert$/.test(n.parameters.url || '')).length, 2, 'Aviso normal y aviso urgente');
+  assert.equal(dispatch.nodes.find(n => n.name === 'Responder 401').parameters.options.responseCode, 401);
+  const dispatchEvent = { alertAfterMinutes: 5 };
+  const alertText = n => new Function('$', '$input', dispatch.nodes.find(x => x.name === 'Armar aviso ' + n).parameters.jsCode)(() => ({ first: () => ({ json: { body: dispatchEvent } }) }), { first: () => ({ json: { orderId: 'RTQ-AAAAAAAAAAAA' } }) })[0].json;
+  assert.equal(alertText(1).key, 'despacho-alerta-RTQ-AAAAAAAAAAAA-1'); assert.equal(alertText(2).key, 'despacho-alerta-RTQ-AAAAAAAAAAAA-2');
+  assert.match(alertText(2).text, /URGENTE/);
+  const errorFlow = JSON.parse(fs.readFileSync(path.join(root, 'automation', 'n8n', 'aviso-errores.workflow.json'), 'utf8'));
+  graph(errorFlow, 'errores'); assert.equal(errorFlow.nodes[0].type, 'n8n-nodes-base.errorTrigger');
+  assert.equal(dispatch.settings.errorWorkflow, 'rtqAvisoErrores');
+  // La alerta al operador pasa por la API: sin celular de operador configurado falla con un error claro, y repetir la clave no duplica
+  const alertRes = await internal('/api/internal/whatsapp/alert', { text: 'Prueba de alerta', idempotencyKey: 'alerta-prueba-' + unique });
+  assert.ok([200, 409].includes(alertRes.status), 'La ruta de alerta responde: ' + alertRes.status);
+  assert.equal((await internal('/api/internal/whatsapp/alert', { text: 'sin clave' })).status, 400);
 
   await internal('/api/internal/whatsapp/handoff', { waId, active: true });
 

@@ -40,7 +40,7 @@ En el despliegue de AWS las genera `instalar.sh` (`deploy/aws/.env`, permiso 600
 | Variable | Para qué |
 |---|---|
 | `WAHA_URL` | Dirección de WAHA vista desde la API (`http://waha:3000` en Docker) |
-| `WAHA_API_KEY` | Clave de WAHA (cabecera `X-Api-Key`); la usan la API y la alerta del flujo de despacho |
+| `WAHA_API_KEY` | Clave de WAHA (cabecera `X-Api-Key`); la usa la API |
 | `WAHA_SESSION` | Nombre de la sesión (`default`) |
 | `WAHA_HOOK_HMAC_KEY` | Firma de cada aviso de WAHA a la API; en WAHA es `WHATSAPP_HOOK_HMAC_KEY` |
 | `WAHA_DASHBOARD_USERNAME` y `WAHA_DASHBOARD_PASSWORD` | Acceso al panel de WAHA, donde se escanea el QR |
@@ -70,6 +70,15 @@ La API también responde `GET /api/internal/whatsapp/status` (con `x-rtq-token`)
 - Los mensajes que envía el propio número (`fromMe`), los grupos, estados y canales se ignoran: no hay bucles ni pedidos duplicados.
 - Si WAHA no responde o la sesión no está vinculada, el envío da error 502 y n8n lo reintenta; nada queda registrado como enviado.
 - Si el remitente llega como `@lid` (clientes que ocultan su número en WhatsApp), la API busca su celular en WAHA (`GET /api/{session}/lids/{lid}`). Si WAHA no lo sabe, **el cliente se atiende igual**: la conversación usa el identificador `@lid` como id, n8n recibe `chatId` (`<lid>@lid`) y la respuesta sale a ese mismo chat. El pedido de la web queda confirmado por su código; como el chat no trae celular, caja ve el aviso "el WhatsApp no coincide con el celular del pedido". Los avisos de cambio de estado se mandan al celular que el cliente escribió en la web.
+
+## 4a. Token, reintentos y avisos de fallo
+
+- **Token inválido:** los webhooks de n8n responden 401 (antes respondían 200 siempre y un token mal puesto parecía funcionar).
+- **Reintentos con criterio:** la IA y el envío se reintentan una vez solo ante error de red, tiempo agotado o 5xx. Un 4xx (datos inválidos) no se repite porque fallaría igual. Repetir un envío es seguro: la API recuerda la clave de idempotencia.
+- **Fallo definitivo:** si la IA o el envío siguen fallando, el operador recibe un WhatsApp con el cliente, el pedido y el motivo, para atenderlo directo. El aviso sale por `POST /api/internal/whatsapp/alert` (celular `operatorPhone` de la configuración) y lleva clave para no repetirse.
+- **Red de seguridad:** el flujo `RETEQUE-OS · Aviso de errores` (`rtqAvisoErrores`) es el `errorWorkflow` de los otros dos y avisa al operador de cualquier otro error de n8n. Las ejecuciones con error se guardan; las exitosas no, para cuidar el disco.
+- **Estados:** además de cocina, camino, entregado y anulado, el cliente recibe aviso cuando el pedido pasa a `new` (confirmado). El estado `pending_confirmation` es el inicial y no se avisa.
+- **Despacho:** si nadie toma el pedido en `alertAfterMinutes` se avisa al operador; si pasa otro plazo igual, se avisa de nuevo como urgente. Ambos avisos salen por la API con clave. Las esperas de n8n se guardan en su base de datos y continúan tras un reinicio.
 
 ## 4b. La carta por WhatsApp
 

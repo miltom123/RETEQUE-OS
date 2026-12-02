@@ -101,7 +101,7 @@ grep -q '^WAHA_GROUP_CHAT_ID=' .env || echo 'WAHA_GROUP_CHAT_ID=' >> .env
 sudo docker compose --env-file .env up -d --build
 # Los flujos se importan desactivados; se activan en el editor de n8n
 sleep 8
-for wf in /workflows/whatsapp-pedidos.workflow.json /workflows/despacho-motorizado.workflow.json; do
+for wf in /workflows/aviso-errores.workflow.json /workflows/whatsapp-pedidos.workflow.json /workflows/despacho-motorizado.workflow.json; do
   sudo docker compose exec -T n8n n8n import:workflow --input="$wf" >/dev/null 2>&1 && echo "Flujo importado: $(basename "$wf")" || echo "Aviso: no se pudo importar $(basename "$wf") (se puede importar a mano en n8n)"
 done
 

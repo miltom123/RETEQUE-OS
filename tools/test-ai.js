@@ -405,22 +405,22 @@ async function run() {
 
   // 17. Flujo de n8n: solo entrega lo que redactó la API
   const workflow = JSON.parse(fs.readFileSync(path.join(root, 'automation', 'n8n', 'whatsapp-pedidos.workflow.json'), 'utf8'));
-  assert.deepEqual(workflow.nodes.map(n => n.name), ['Evento RETEQUE-OS', 'Token válido', 'Tipo de evento', '¿Lo atiende una persona?', 'Conversar con la IA', 'Preparar mensaje', 'Redactar estado', 'Enviar por WhatsApp']);
+  for (const name of ['Evento RETEQUE-OS', 'Token válido', 'Responder 401', 'Tipo de evento', '¿Lo atiende una persona?', 'Conversar con la IA', 'Preparar mensaje', 'Redactar estado', 'Enviar por WhatsApp', 'Aviso: falló la IA', 'Aviso: falló el envío', 'Avisar al operador']) assert.ok(workflow.nodes.some(n => n.name === name), 'Falta el nodo ' + name);
   const codeOf = name => workflow.nodes.find(n => n.name === name).parameters.jsCode;
   const runNode = (name, { input, ev }) => new Function('$json', '$', '$input', codeOf(name))(input, () => ({ item: { json: { body: ev } }, first: () => ({ json: { body: ev } }) }), { first: () => ({ json: input }) });
   const evt = { waId: e.waId, messageId: 'M9', activeOrderId: e.code };
-  assert.deepEqual(runNode('Preparar mensaje', { input: { ok: true, reply: 'Hola Ana' }, ev: evt })[0].json, { waId: e.waId, chatId: null, orderId: e.code, text: 'Hola Ana', key: 'conv-M9', attachment: null });
-  assert.deepEqual(runNode('Preparar mensaje', { input: { ok: true, reply: null }, ev: evt }), [], 'Sin respuesta no se envía nada');
+  assert.deepEqual(runNode('Preparar mensaje', { input: { statusCode: 200, body: { ok: true, reply: 'Hola Ana' } }, ev: evt })[0].json, { waId: e.waId, chatId: null, orderId: e.code, text: 'Hola Ana', key: 'conv-M9', attachment: null });
+  assert.deepEqual(runNode('Preparar mensaje', { input: { statusCode: 200, body: { ok: true, reply: null } }, ev: evt }), [], 'Sin respuesta no se envía nada');
   const kitchenText = runNode('Redactar estado', { input: { body: { orderId: e.code, status: 'kitchen', waId: e.waId, mode: 'pickup' } } });
   assert.equal(kitchenText.length, 1); assert.match(kitchenText[0].json.text, /en cocina/); assert.equal(kitchenText[0].json.key, `estado-${e.code}-kitchen`);
-  assert.deepEqual(runNode('Redactar estado', { input: { body: { orderId: e.code, status: 'new', waId: e.waId } } }), []);
+  assert.match(runNode('Redactar estado', { input: { body: { orderId: e.code, status: 'new', waId: e.waId } } })[0].json.text, /Confirmamos tu pedido/);
   const ask = workflow.nodes.find(n => n.name === 'Conversar con la IA');
-  assert.ok(ask.parameters.url.endsWith('/api/internal/whatsapp/converse')); assert.equal(ask.retryOnFail, true);
+  assert.ok(ask.parameters.url.endsWith('/api/internal/whatsapp/converse')); assert.equal(ask.onError, 'continueRegularOutput');
   const sendNode = workflow.nodes.find(n => n.name === 'Enviar por WhatsApp');
-  assert.ok(sendNode.parameters.url.endsWith('/api/internal/whatsapp/send')); assert.equal(sendNode.retryOnFail, true); assert.equal(sendNode.maxTries, 3);
+  assert.ok(sendNode.parameters.url.endsWith('/api/internal/whatsapp/send')); assert.equal(sendNode.onError, 'continueRegularOutput');
   assert.ok(!JSON.stringify(workflow).match(/clave-ia|DEEPSEEK_API_KEY|sb_secret|EAA[A-Za-z0-9]{20}/), 'El flujo no lleva claves');
   const dispatch = JSON.parse(fs.readFileSync(path.join(root, 'automation', 'n8n', 'despacho-motorizado.workflow.json'), 'utf8'));
-  assert.equal(dispatch.nodes.filter(n => /sendText/.test(n.parameters.url || '')).length, 1, 'n8n solo alerta al operador; los avisos los manda la API');
+  assert.equal(dispatch.nodes.filter(n => /sendText/.test(n.parameters.url || '')).length, 0, 'n8n solo alerta al operador y lo hace por la API');
 
   console.log('IA (DeepSeek): cliente y reintentos, comprobantes por WhatsApp, compuerta de pago, agente con herramientas (carta, pedido, adicional con sí del cliente), guarda de montos, límite de temas y de uso, fallos y flujo de n8n: PASS');
 }
