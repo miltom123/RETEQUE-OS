@@ -157,7 +157,7 @@
       const name = nameInput ? nameInput.value.trim() : 'en tu primera compra';
       const discount = discountInput ? discountInput.value.trim() : 'S/ 5.00';
       const min = minInput ? minInput.value.trim() : 'S/ 20.00';
-      const endDate = endDateInput ? endDateInput.value.trim() : '30/10/2025';
+      const endDate = endDateInput ? endDateInput.value.trim() : '';
 
       const badgeEl = document.getElementById('preview-badge');
       const valEl = document.getElementById('preview-val');
@@ -237,6 +237,17 @@
       return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
     };
     const toDmy = iso => iso ? iso.split('-').reverse().join('/') : '';
+    // Fechas por defecto del formulario: hoy y 30 días después, en hora de Perú (antes venían escritas a mano con el año 2025)
+    const dmyPeru = date => new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', day: '2-digit', month: '2-digit', year: 'numeric' }).format(date);
+    function setDefaultCouponDates() {
+      const start = document.getElementById('form-start-date');
+      const end = document.getElementById('form-end-date');
+      const now = new Date();
+      if (start) start.value = dmyPeru(now);
+      if (end) end.value = dmyPeru(new Date(now.getTime() + 30 * 86400000));
+      try { updateLivePreview(); } catch { /* la vista previa se refresca al cargar el módulo */ }
+    }
+    setDefaultCouponDates();
     const amount = text => {
       const n = parseFloat(String(text || '').replace(',', '.').replace(/[^0-9.]/g, ''));
       return Number.isFinite(n) ? n : NaN;
@@ -322,6 +333,7 @@
     async function saveCouponFromForm(statusOverride) {
       let coupon;
       try { coupon = couponFromForm(statusOverride); } catch (error) { showToast(`⚠️ ${error.message}`); return; }
+      if (coupon.endDate && coupon.endDate < peruToday()) { showToast(`⚠️ La fecha de fin (${toDmy(coupon.endDate)}) ya pasó: el cupón nacería vencido. Revisa el año.`); return; }
       const editing = editingCouponCode;
       const others = serverCoupons.filter(c => c.code !== editing);
       if (others.some(c => c.code === coupon.code)) { showToast(`⚠️ Ya existe un cupón con el código ${coupon.code}.`); return; }
@@ -332,6 +344,7 @@
       if (!saved) return;
       editingCouponCode = null;
       document.getElementById('form-coupon-title').textContent = 'Crear / Editar cupón';
+      setDefaultCouponDates();
     }
 
     function handleFormSubmit(e) {
