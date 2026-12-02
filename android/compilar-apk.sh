@@ -29,7 +29,7 @@ cp ../web/public/assets/brand/logo-retequenos.png build/res/mipmap-xxhdpi/ic_lau
 "$BT/d8.bat" --lib "$PLATFORM" --min-api 24 --output build/dex $(find build/classes -name '*.class')
 (cd build/dex && "$BT/aapt" add ../base.apk classes.dex >/dev/null)
 "$BT/zipalign" -f 4 build/base.apk build/aligned.apk
-"$BT/apksigner.bat" sign --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android --out build/Retequenos.apk build/aligned.apk
+"$BT/apksigner.bat" sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android --out build/Retequenos.apk build/aligned.apk
 "$BT/apksigner.bat" verify build/Retequenos.apk
 "$BT/aapt2" dump badging build/Retequenos.apk | grep -E "^package|^sdkVersion|^targetSdkVersion|^application-label:" || true
 echo "APK listo: $(pwd)/build/Retequenos.apk ($(du -k build/Retequenos.apk | cut -f1) KB)"
