@@ -1,10 +1,13 @@
+// RF-10 Autenticar usuario del panel: inicio y cierre de sesión y permisos por rol (administrador o caja).
 (function() {
   'use strict';
   window.adminAuthenticated = false;
   window.currentUser = null;
   // Push y encuestas son de demostración (no guardan en el servidor): ocultas hasta que funcionen
   const HIDDEN_TABS = ['tab-customers', 'tab-surveys'];
+  // Define qué pestañas puede ver cada rol.
   window.canAccessTab = tab => Boolean(window.currentUser) && !HIDDEN_TABS.includes(tab) && (window.currentUser.role === 'admin' || ['tab-cash', 'tab-kanban'].includes(tab));
+  // Cierra el panel: borra lo que hay en pantalla y vuelve a mostrar el login.
   function lockAdminApp() {
     window.adminAuthenticated = false;
     window.currentUser = null;
@@ -26,6 +29,7 @@
     if (window.renderKanban) window.renderKanban();
     if (window.renderOrderHistory) window.renderOrderHistory();
   }
+  // Abre el panel según el rol del usuario (administrador o caja).
   function enter(user) {
     window.currentUser = user;
     document.body.dataset.role = user.role;
@@ -59,6 +63,7 @@
       this.setAttribute('aria-label', visible ? 'Ocultar contraseña' : 'Mostrar contraseña');
       this.setAttribute('aria-pressed', String(visible));
     });
+    // Envía usuario y contraseña al servidor para iniciar sesión.
     document.getElementById('login-form').addEventListener('submit', async event => {
       event.preventDefault();
       submit.disabled = true;
@@ -74,6 +79,7 @@
       } catch (e) { error.textContent = e instanceof TypeError ? 'No se pudo conectar. Revisa que el servidor esté encendido.' : e.message; }
       finally { submit.disabled = false; }
     });
+    // Cierra la sesión del panel.
     document.getElementById('logout-btn').addEventListener('click', async () => {
       try {
         const res = await fetch('/api/auth/logout', { method: 'POST' });
@@ -83,6 +89,7 @@
       } catch (e) { window.showToast('No se pudo cerrar la sesión. Inténtalo nuevamente.'); }
     });
     try {
+      // Al cargar, revisa si ya hay una sesión válida.
       const res = await fetch('/api/auth/verify', { cache: 'no-store' });
       const data = await res.json();
       if (data.authenticated && data.user) enter(data.user);

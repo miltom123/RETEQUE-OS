@@ -1,3 +1,4 @@
+// RF-05 Enviar pedido por WhatsApp (web): datos del cliente y de la entrega (nombre, celular, zona, dirección).
 import React from 'react';
 import { MapPin } from 'lucide-react';
 import { SegmentedControl } from '../home/SegmentedControl';

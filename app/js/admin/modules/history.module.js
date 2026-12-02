@@ -1,3 +1,4 @@
+// RF-11 / RF-17: historial de pedidos del panel con filtros, paginación y exportación a CSV.
 (function() {
   'use strict';
   const labels = { new: 'Nuevo', kitchen: 'En cocina', delivery: 'En reparto', delivered: 'Entregado', cancelled: 'Cancelado' };
@@ -5,6 +6,7 @@
   const size = 15;
   const el = id => document.getElementById(id);
   const money = value => new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' }).format(Number(value) || 0);
+  // Fecha del pedido en hora de Tacna.
   function dateKey(order) {
     const date = new Date(order.createdAt);
     if (!order.createdAt || Number.isNaN(date.getTime())) return '';
@@ -12,6 +14,7 @@
     const part = type => parts.find(p => p.type === type).value;
     return `${part('year')}-${part('month')}-${part('day')}`;
   }
+  // Pedidos que cumplen los filtros elegidos.
   function filtered() {
     const query = el('history-search').value.trim().toLocaleLowerCase('es');
     const status = el('history-status').value;
@@ -33,6 +36,7 @@
     row.append(td);
     return td;
   }
+  // Dibuja la tabla del historial con paginación.
   function render() {
     if (!el('history-rows')) return;
     const orders = filtered();
@@ -74,6 +78,7 @@
     el('history-prev').disabled = page <= 1; el('history-next').disabled = page >= pages;
     el('history-export').disabled = !orders.length;
   }
+  // Prepara un valor para el archivo CSV.
   function csvCell(value) {
     let text = String(value ?? '');
     if (/^[\s]*[=+\-@]/.test(text)) text = "'" + text;
@@ -85,6 +90,7 @@
     el('history-reset').addEventListener('click', () => { ['history-search', 'history-status', 'history-from', 'history-to'].forEach(id => el(id).value = ''); page = 1; render(); });
     el('history-prev').addEventListener('click', () => { page--; render(); });
     el('history-next').addEventListener('click', () => { page++; render(); });
+    // Exporta el historial a un archivo CSV.
     el('history-export').addEventListener('click', () => {
       if (!window.adminAuthenticated) return;
       const header = ['Pedido', 'Fecha (Perú)', 'Cliente', 'Teléfono', 'Estado', 'Modalidad', 'Pago', 'Total (PEN)'];

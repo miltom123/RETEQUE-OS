@@ -1,3 +1,4 @@
+// RF-04 / RF-05: cotiza el carrito en el servidor (precios, extras y cupón) sin confiar en lo que envía el navegador.
 /**
  * Cotización de un carrito con datos del servidor: catálogo, opciones de cada producto y cupones.
  * Los precios que envíe el navegador se ignoran. Todo se calcula en céntimos enteros.
@@ -19,11 +20,13 @@ const toCents = value => Math.round(Number(value) * 100);
 const toSoles = cents => cents / 100;
 
 // Solo números enteros de verdad, igual que caja: "2" o 1.5 no se aceptan como cantidad
+// Valida un número entero dentro de un rango.
 function wholeNumber(value, min, max, message) {
   if (!Number.isInteger(value) || value < min || value > max) throw new QuoteError(message);
   return value;
 }
 
+// Busca un producto disponible en el catálogo.
 function findAvailable(catalog, rawId) {
   const product = catalog.get(cleanId(rawId));
   if (!product) throw new QuoteError('Un producto ya no está en la carta. Actualiza la página e inténtalo de nuevo.');
@@ -37,6 +40,7 @@ function displayName(product, presentation) {
   return `${product.name.replace(/\s*\([^)]*\)\s*$/, '')} — ${presentation.label}`;
 }
 
+// Precio del producto según la presentación elegida.
 function priceProduct(product, rawPresentationId) {
   const presentations = product.options && product.options.presentations;
   if (!presentations) return { cents: toCents(product.promo != null ? product.promo : product.price), presentation: null };
@@ -48,6 +52,7 @@ function priceProduct(product, rawPresentationId) {
   return { cents: toCents(price), presentation };
 }
 
+// Calcula una línea del carrito con sus opciones y extras (RF-02 / RF-03).
 function quoteLine(raw, catalog) {
   if (!raw || typeof raw !== 'object') throw new QuoteError('El carrito tiene un producto inválido.');
   const product = findAvailable(catalog, raw.productId);
@@ -112,6 +117,7 @@ function quoteLine(raw, catalog) {
 }
 
 // Misma regla que tenía la web: monto fijo (sin pasar del subtotal) o porcentaje, con pedido mínimo
+// Aplica el cupón al subtotal si cumple sus reglas (RF-04).
 function applyCoupon(rawCode, subtotalCents, coupons, now = Date.now()) {
   const code = String(rawCode || '').trim().toUpperCase().slice(0, 30);
   if (!code) return null;
@@ -133,6 +139,7 @@ function applyCoupon(rawCode, subtotalCents, coupons, now = Date.now()) {
  * @param body { items, mode, couponCode }
  * @param data { products: lista del catálogo, coupons: cupones de la configuración, now?: reloj para las fechas de vigencia }
  */
+// Calcula el total del carrito: líneas, descuento y subtotal.
 function quoteCart(body, { products, coupons, now }) {
   const items = body && Array.isArray(body.items) ? body.items : null;
   if (!items || !items.length) throw new QuoteError('Tu carrito está vacío.');

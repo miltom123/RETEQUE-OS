@@ -1,3 +1,4 @@
+// RF-01 / RF-02: tarjeta de producto; al hacer clic abre el configurador, el botón + agrega rápido.
 import React, { useState } from 'react';
 import { Plus, Check } from 'lucide-react';
 import { Product } from '../../data/catalog';
@@ -22,10 +23,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, forcedPresent
   const openConfigurator = useUiStore((s) => s.openConfigurator);
   const [added, setAdded] = useState(false);
 
+  // Presentación activa y precio que se muestra.
   const presId = forcedPresentation || product.presentations?.[0]?.id;
   const price = productUnitPrice(product, presId);
   const isSpecial = product.subcategory === 'especiales' && product.category === 'tequenos';
 
+  // Botón +: agrega al carrito sin abrir el configurador (RF-03).
   const handleAdd = (e: React.MouseEvent) => {
     e.stopPropagation();
     quickAdd(product, presId);
@@ -33,6 +36,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, forcedPresent
     setTimeout(() => setAdded(false), 1100);
   };
 
+  // Clic en la tarjeta: abre el configurador del producto (RF-02).
   return (
     <article
       onClick={() => openConfigurator(product)}

@@ -1,3 +1,4 @@
+// RF-05 / RF-07 / RF-08: comunicación con el servidor para cotizar el carrito, crear el pedido, subir el pago y ver su estado.
 // ===================================================
 // RETEQUEÑOS - COTIZACIÓN Y PEDIDO CON EL SERVIDOR
 // El pedido se crea "por confirmar"; WhatsApp solo lleva el código para que caja lo confirme.
@@ -55,6 +56,7 @@ export interface OrderDetails {
   location?: { lat: number; lng: number };
 }
 
+// Mensaje cuando no hay conexión con la tienda.
 const NETWORK_ERROR = 'No pudimos conectar con la tienda. Revisa tu conexión e inténtalo de nuevo.';
 
 /** La tienda no respondió (sin red, servidor caído o demasiado lento). El pedido puede ir completo por WhatsApp. */
@@ -74,6 +76,7 @@ function serverLines(items: { spec?: LineSpec; quantity: number; productId: stri
   });
 }
 
+// Envía un POST con tiempo límite y convierte los fallos en errores claros.
 async function post<T>(path: string, body: unknown, headers: Record<string, string> = {}, timeoutMs = 20000): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -98,10 +101,12 @@ async function post<T>(path: string, body: unknown, headers: Record<string, stri
   return data;
 }
 
+// Cotiza el carrito en el servidor (precios reales y cupón).
 export function quoteCart(items: CartItem[], mode: OrderMode, couponCode?: string): Promise<QuoteResult> {
   return post<QuoteResult>('/api/public/quote', { items: serverLines(items), mode, couponCode });
 }
 
+// Clave única por pedido para que un reintento no lo duplique.
 function newKey(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
@@ -110,6 +115,7 @@ function newKey(): string {
 // Mientras el pedido no cambie se reutiliza la clave: un reintento devuelve el mismo pedido, no otro
 let lastAttempt: { body: string; key: string } | null = null;
 
+// Crea el pedido "por confirmar" en el servidor y devuelve su código RTQ-#### (RF-05).
 export function submitOrder(
   items: Parameters<typeof serverLines>[0],
   details: OrderDetails

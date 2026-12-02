@@ -1,3 +1,4 @@
+// RF-06 Navegar y armar pedido en la app: inicio de sesión del cliente.
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Mail, Lock, LogIn, ArrowRight, UserCheck, AlertCircle } from 'lucide-react';
@@ -18,6 +19,7 @@ export const LoginPage: React.FC = () => {
   // Redireccionar al destino anterior o al menú
   const from = (location.state as { from?: string })?.from || '/app';
 
+  // Valida correo y contraseña e inicia sesión.
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
@@ -41,6 +43,7 @@ export const LoginPage: React.FC = () => {
   };
 
 
+  // Continúa sin crear cuenta.
   const handleGuest = () => {
     continueAsGuest();
     showToast({ message: 'Continuando como invitado' });

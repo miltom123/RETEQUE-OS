@@ -1,8 +1,10 @@
+// RF-09 Instalar la app como PWA: sirve la web y el panel, incluido el service worker.
 // Servidor de Archivos Estáticos con soporte para Web SPA (web/dist) y Admin (app/)
 const fs = require('fs');
 const path = require('path');
 const { MIME_TYPES } = require('../config');
 
+// Entrega el archivo pedido sin salir de las carpetas públicas.
 function serveStatic({ res, pathname }, { paths }) {
   const { appDir, webDist } = paths;
   let filePath = null;

@@ -1,3 +1,4 @@
+// RF-03 Gestionar carrito: guarda los productos del carrito y se conserva al recargar la página.
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { roundMoney } from '../lib/money';
@@ -36,6 +37,7 @@ interface CartStore {
   getTotalCount: () => number;
 }
 
+// Máximo de unidades por línea del carrito.
 const MAX_QTY = 50;
 
 export const useCartStore = create<CartStore>()(
@@ -44,16 +46,19 @@ export const useCartStore = create<CartStore>()(
       items: [],
       isCartOpen: false,
 
+      // Abrir y cerrar el cajón del carrito.
       openCart: () => set({ isCartOpen: true }),
       closeCart: () => set({ isCartOpen: false }),
       setIsCartOpen: (open: boolean) => set({ isCartOpen: open }),
 
+      // Agrega un producto: si ya hay una línea igual suma la cantidad, si no crea una nueva.
       addItem: (newItem) => {
         // Un solo control para todas las formas de agregar: lo agotado en el panel no entra al carrito
         if (isSoldOut(newItem.productId)) {
           useUiStore.getState().showToast({ message: `${newItem.name} está agotado por ahora.` });
           return false;
         }
+        // Busca una línea idéntica (mismo producto, presentación, opciones y notas).
         const items = get().items;
         const optionsKey = [...(newItem.selectedOptions || [])].sort().join(',');
         const existingIndex = items.findIndex(
@@ -79,10 +84,12 @@ export const useCartStore = create<CartStore>()(
         return true;
       },
 
+      // Quita una línea del carrito.
       removeItem: (lineId) => {
         set({ items: get().items.filter((i) => i.lineId !== lineId) });
       },
 
+      // Sube o baja la cantidad; si llega a 0 la línea se elimina.
       updateQuantity: (lineId, delta) => {
         const updated = get()
           .items.map((i) => {
@@ -96,6 +103,7 @@ export const useCartStore = create<CartStore>()(
         set({ items: updated });
       },
 
+      // Fija una cantidad exacta para una línea.
       setQuantity: (lineId, quantity) => {
         if (quantity <= 0) {
           get().removeItem(lineId);
@@ -108,10 +116,12 @@ export const useCartStore = create<CartStore>()(
         });
       },
 
+      // Vacía el carrito.
       clearCart: () => {
         set({ items: [] });
       },
 
+      // Subtotal de referencia y cantidad total de unidades.
       getSubtotal: () => {
         return roundMoney(get().items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0));
       },

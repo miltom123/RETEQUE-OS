@@ -1,3 +1,4 @@
+// RF-06 / RF-03 / RF-04: carrito de la app con cantidades, cupón y paso a completar el pedido.
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ShoppingBag, ArrowRight, Tag, X, Trash2, Utensils } from 'lucide-react';
@@ -27,6 +28,7 @@ export const CartPage: React.FC = () => {
   const discount = appliedCoupon ? appliedCoupon.discount : 0;
   const totalProducts = roundMoney(Math.max(0, subtotal - discount));
 
+  // Aplica el cupón escrito.
   const handleApplyCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!couponCode.trim()) return;
@@ -34,11 +36,13 @@ export const CartPage: React.FC = () => {
     if (res.valid) showToast({ message: `Cupón ${res.code} aplicado: -S/ ${res.discount.toFixed(2)}` });
   };
 
+  // Quita el cupón aplicado.
   const handleRemoveCoupon = () => {
     coupon.remove();
     setCouponCode('');
   };
 
+  // Carrito vacío: invita a ir al menú.
   if (items.length === 0) {
     return (
       <div className="p-8 text-center space-y-4 my-8">
@@ -62,6 +66,7 @@ export const CartPage: React.FC = () => {
     );
   }
 
+  // Lista de productos, cupón y totales con el botón de completar pedido.
   return (
     <div className="flex-1 flex flex-col justify-between">
       <div className="p-3.5 sm:p-4 space-y-3.5">

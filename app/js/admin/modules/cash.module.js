@@ -1,3 +1,4 @@
+// RF-11 / RF-12: caja registra pedidos de mostrador, que llegan al KDS, y ve las ventas del día.
 (function() {
   'use strict';
   const el = id => document.getElementById(id);
@@ -6,11 +7,13 @@
   const labels = { pending_confirmation: 'Web · por confirmar', new: 'Nuevo', kitchen: 'En cocina', delivery: 'En reparto', delivered: 'Entregado', cancelled: 'Cancelado' };
   let catalog = [], cart = [];
   let saving = false;
+  // Calcula el total del pedido con el costo de delivery.
   function total() {
     const subtotal = cart.reduce((sum, item) => sum + Math.round(item.price * 100) * item.qty, 0);
     const fee = el('cash-mode').value === 'delivery' ? Math.round((Number(el('cash-fee').value) || 0) * 100) : 0;
     el('cash-total').textContent = money((subtotal + fee) / 100);
   }
+  // Dibuja los productos agregados al pedido.
   function renderCart() {
     const container = el('cash-cart'); container.replaceChildren();
     if (!cart.length) { const empty = document.createElement('p'); empty.textContent = 'Agrega los productos del pedido.'; container.append(empty); }
@@ -24,6 +27,7 @@
       row.append(name, price, remove); container.append(row);
     }); total();
   }
+  // Carga la carta para elegir productos.
   async function loadCashCatalog() {
     if (!window.adminAuthenticated) return;
     try {
@@ -39,6 +43,7 @@
       renderCash();
     } catch (error) { el('cash-feedback').textContent = error.message; }
   }
+  // Dibuja los pedidos de caja del día con sus totales.
   function renderCash() {
     const today = day(Date.now());
     const orders = window.ORDERS.filter(order => order.createdAt && !Number.isNaN(Date.parse(order.createdAt)) && day(order.createdAt) === today);
@@ -72,6 +77,7 @@
     if (!orders.length) { const row = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 4; td.textContent = 'Todavía no hay pedidos registrados hoy.'; row.append(td); rows.append(row); }
     el('cash-day-label').textContent = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', dateStyle: 'full' }).format(new Date());
   }
+  // Limpia el formulario de caja.
   function resetCashForm() {
     cart = []; el('cash-order-form').reset(); el('cash-delivery-fields').hidden = true; el('cash-address').required = false;
     el('cash-feedback').textContent = ''; renderCart(); renderCash();
@@ -86,6 +92,7 @@
       event.target.value = digits.startsWith('9') ? digits.slice(0, 9) : '';
     });
     el('cash-refresh').addEventListener('click', async () => { await window.refreshOrders(); await loadCashCatalog(); });
+    // Agrega un producto al pedido.
     el('cash-add').addEventListener('click', () => {
       const product = catalog.find(product => product.id === el('cash-product').value); const qty = Number(el('cash-qty').value);
       if (!product || !Number.isInteger(qty) || qty < 1 || qty > 99) { el('cash-feedback').textContent = 'Selecciona un producto y una cantidad de 1 a 99.'; return; }
@@ -96,6 +103,7 @@
     });
     el('cash-mode').addEventListener('change', () => { const delivery = el('cash-mode').value === 'delivery'; el('cash-delivery-fields').hidden = !delivery; el('cash-address').required = delivery; total(); });
     el('cash-fee').addEventListener('input', total);
+    // Valida y registra el pedido de caja.
     el('cash-order-form').addEventListener('submit', async event => {
       event.preventDefault(); if (saving || !window.adminAuthenticated) return;
       if (!/^\p{L}[\p{L}\s'.-]{2,59}$/u.test(el('cash-customer').value.trim())) { el('cash-feedback').textContent = 'El nombre del cliente solo puede llevar letras (mínimo 3).'; return; }

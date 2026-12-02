@@ -1,3 +1,4 @@
+// RF-11 Monitorear comandas en el KDS: alerta sonora cuando llega o cambia un pedido.
 // ===================================================
 // AUDIO SERVICE - Sintetizador Web Audio API para alertas
 // ===================================================
@@ -5,6 +6,7 @@
 let audioCtx = null;
 let soundEnabled = true;
 
+// Reproduce el sonido de alerta (si el sonido está activado).
 function playAlertSound() {
   if (!soundEnabled) return;
   try {
@@ -33,6 +35,7 @@ function playAlertSound() {
   }
 }
 
+// Botón para activar o apagar el sonido.
 function initAudioControls() {
   const btn = document.getElementById('btn-sound-toggle');
   if (!btn) return;

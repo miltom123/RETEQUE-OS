@@ -1,3 +1,4 @@
+// RF-02: pie del configurador con el total y los botones de agregar al carrito o pedir ahora.
 import React from 'react';
 import { Minus, Plus, MessageCircle } from 'lucide-react';
 import { formatMoney } from '../../lib/money';

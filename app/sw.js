@@ -1,8 +1,11 @@
+// RF-09 Instalar la app como PWA: service worker que guarda archivos para abrir la app sin conexión.
 // ===================================================
 // RETEQUEÑOS - SERVICE WORKER PWA
 // ===================================================
 
+// Nombre de la caché; si cambia, se descartan las anteriores.
 const CACHE_NAME = 'retequenos-pwa-v1';
+// Archivos base que se guardan al instalar.
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
@@ -12,6 +15,7 @@ const ASSETS_TO_CACHE = [
   '/assets/logo-retequenos.png'
 ];
 
+// Al instalar, guarda los archivos base en la caché.
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
@@ -20,6 +24,7 @@ self.addEventListener('install', (event) => {
   );
 });
 
+// Al activar, borra las cachés de versiones anteriores.
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) => {
@@ -30,6 +35,7 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// Responde desde la caché y la actualiza en segundo plano (sin tocar la API).
 self.addEventListener('fetch', (event) => {
   // Solo interceptar peticiones GET
   if (event.request.method !== 'GET') return;

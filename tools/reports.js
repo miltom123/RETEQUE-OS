@@ -1,3 +1,4 @@
+// RF-17 Consultar dashboard: arma los reportes de ventas (por día, hora, canal y productos) y los exporta a CSV.
 const cents = value => Math.round((Number(value) || 0) * 100);
 const amount = value => value / 100;
 const normalize = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -8,6 +9,7 @@ function dateParts(value) {
   return { day: [get('year'), get('month'), get('day')].join('-'), hour: get('hour') };
 }
 function validDate(value) { return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value; }
+// Calcula el reporte con los filtros de fecha y canal.
 function buildReport(allOrders, catalog, params = new URLSearchParams(), now = new Date()) {
   const from = params.get('from') || '', to = params.get('to') || '';
   if ((from && !validDate(from)) || (to && !validDate(to)) || (from && to && from > to)) throw new Error('Selecciona un rango de fechas válido.');
@@ -97,12 +99,14 @@ function buildReport(allOrders, catalog, params = new URLSearchParams(), now = n
     summary, products: ranking, pairs, daily: dailySales, hours: hourlySales, channels: serialize(channels), payments: serialize(payments), suggestions,
     orders: (records === 'all' ? orders : sales).sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0)) };
 }
+// Prepara un valor para el archivo CSV.
 function csvCell(value) {
   let text = String(value ?? '');
   if (/^[\s]*[=+\-@]/.test(text)) text = "'" + text;
   return '"' + text.replace(/"/g, '""') + '"';
 }
 function csv(rows) { return '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n'); }
+// Convierte el reporte en filas para exportar.
 function exportReport(report, type) {
   const commonHeader = ['Pedido', 'Fecha ISO', 'Fecha Perú', 'Estado', 'Cliente', 'Teléfono', 'Canal', 'Usuario caja', 'Modalidad', 'Dirección', 'Referencia', 'GPS', 'Pago', 'Pago verificado', 'Subtotal pedido PEN', 'Delivery pedido PEN', 'Descuento pedido PEN', 'Total pedido PEN (no sumar en detalle)', 'Efectivo recibido', 'Motorizado', 'Prioridad', 'Tiempo registrado', 'Minutos registrados', 'Notas'];
   const orderRow = order => [order.id, order.createdAt, dateParts(order.createdAt)?.day, order.status, order.customer, order.phone, order.channel, order.createdBy, order.mode, order.address, order.reference, order.gps, order.payMethod, order.payVerified ? 'Sí' : 'No', order.subtotal, order.deliveryFee, order.discount, order.total, order.cashWith, order.driver, order.priority ? 'Sí' : 'No', order.time, order.elapsedMinutes, order.notes];

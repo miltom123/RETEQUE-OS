@@ -1,3 +1,4 @@
+// Utilidades HTTP comunes: token de sesión, CORS, lectura de JSON y respuestas (apoyan RF-10).
 /**
  * Utilidades HTTP sin estado: CORS, lectura de cuerpo JSON, respuestas JSON y extracción de token.
  */

@@ -1,3 +1,4 @@
+// RF-07: confirmación del pedido y pago de la versión anterior de la app móvil.
 /**
  * Retequeños OS - Módulo de Checkout y Procesamiento de Pago
  */

@@ -1,3 +1,4 @@
+// RF-14 Despachar pedidos con n8n: registro de motorizados y minutos de alerta.
 // ===================================================
 // MODULE: MOTORIZADOS Y ALERTA DE DESPACHO (RFI-14, RNF-06)
 // El administrador registra a los motorizados; n8n ofrece los pedidos al grupo
@@ -8,6 +9,7 @@
   const el = id => document.getElementById(id);
   let drivers = [];
 
+  // Llamada a la API de motorizados.
   async function api(url, options) {
     const res = await fetch(url, { ...options, headers: { 'Content-Type': 'application/json' } });
     const data = await res.json().catch(() => ({}));
@@ -16,6 +18,7 @@
     return data;
   }
 
+  // Dibuja la lista de motorizados.
   function render() {
     const rows = el('drivers-rows');
     if (!rows) return;
@@ -41,6 +44,7 @@
     });
   }
 
+  // Guarda la lista de motorizados y los minutos de alerta.
   async function save(list, minutes) {
     try {
       const body = { drivers: list };
@@ -54,6 +58,7 @@
     } catch (error) { el('drivers-feedback').textContent = error.message; return false; }
   }
 
+  // Carga los motorizados y la alerta guardados.
   async function loadDriversAdmin() {
     if (window.currentUser?.role !== 'admin' || !el('drivers-rows')) return;
     try {
@@ -67,6 +72,7 @@
   }
   window.loadDriversAdmin = loadDriversAdmin;
 
+  // Eventos del formulario de motorizados.
   document.addEventListener('DOMContentLoaded', () => {
     const form = el('drivers-form');
     if (!form) return;

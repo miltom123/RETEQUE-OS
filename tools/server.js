@@ -1,3 +1,4 @@
+// Punto de entrada del servidor local (apoya a RF-05 / RF-10 / RF-11).
 /**
  * RETEQUEÑOS OS - Punto de entrada del servidor local
  *
@@ -15,6 +16,7 @@ const { DataFileError } = require('./backend/repositories/json-file');
 const { ensureInitialStaff } = require('./backend/initial-staff');
 
 // Detección de IP local para conexión celular
+// Obtiene la IP local para abrir el sistema desde otros equipos.
 function getLocalIp() {
   const interfaces = os.networkInterfaces();
   for (const name of Object.keys(interfaces)) {
@@ -30,6 +32,7 @@ function getLocalIp() {
 const { port: PORT, bindAll: BIND_ALL, adminPin, legacyPinEnabled } = parseArgs(process.argv.slice(2), process.env);
 
 // Inicio del servidor
+// Inicia el servidor y muestra las direcciones de acceso.
 function startServer({ server, paths }) {
   const bindHost = BIND_ALL ? '0.0.0.0' : '127.0.0.1';
   server.listen(PORT, bindHost, () => {

@@ -1,3 +1,4 @@
+// Lectura de los archivos de datos (apoya a todos los repositorios).
 // Lectura estricta de archivos de datos JSON: si existen pero no se pueden usar, se detiene
 // el arranque sin tocarlos, para no sobrescribir datos del negocio con valores por defecto.
 const fs = require('fs');

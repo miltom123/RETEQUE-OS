@@ -1,3 +1,4 @@
+// RF-12 Verificar pago digital: guarda la foto de la constancia de cada pedido.
 /**
  * Fotos de constancias de pago en data/receipts/<pedido>.<ext>, fuera de las carpetas públicas.
  * Con RTQ_STORAGE=postgres se usan la tabla order_receipts (postgres.repositories.js).

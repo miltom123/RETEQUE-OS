@@ -1,3 +1,4 @@
+// RF-16 Administrar cupones y promociones: crear, editar, activar, pausar, eliminar y exportar cupones.
 // ===================================================
 // MODULE: CUPONES, OFERTAS & MOTOR DE PROMOCIONES
 // ===================================================
@@ -205,6 +206,7 @@
       updateLivePreview();
     }
 
+    // Elige a qué clientes se dirige el cupón.
     function setAudience(seg, btn) {
       currentAudience = seg;
       document.querySelectorAll('.co-audience-pill').forEach(b => b.classList.remove('active'));
@@ -212,6 +214,7 @@
       showToast(`Segmento seleccionado: ${seg}`);
     }
 
+    // Genera un código de cupón automático.
     function generateAutoCode() {
       const prefixes = ['RETQ', 'PROMO', 'DESCUENTO', 'FIESTA', 'SUPER'];
       const num = Math.floor(10 + Math.random() * 90);
@@ -243,6 +246,7 @@
     };
     const peruToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 
+    // Cuenta cuántas veces se usó un cupón según los pedidos.
     function couponUses(code) {
       const mark = `Cupón ${code}`;
       return (window.ORDERS || []).filter(o => o.status !== 'cancelled' && String(o.notes || '').split(' · ').includes(mark)).length;
@@ -265,6 +269,7 @@
     }
 
     let serverCoupons = [];
+    // Muestra en la tabla los cupones que vienen del servidor.
     function showServerCoupons(list) {
       serverCoupons = Array.isArray(list) ? list : [];
       DETAILED_COUPONS = serverCoupons.map(toRow);
@@ -272,6 +277,7 @@
       renderCoupons(document.getElementById('co-search-table')?.value || '');
     }
 
+    // Carga los cupones guardados en el servidor.
     async function loadServerCoupons() {
       if (window.currentUser?.role !== 'admin') return;
       try {
@@ -319,6 +325,7 @@
       };
     }
 
+    // Guarda el cupón del formulario en el servidor.
     async function saveCouponFromForm(statusOverride) {
       let coupon;
       try { coupon = couponFromForm(statusOverride); } catch (error) { showToast(`⚠️ ${error.message}`); return; }
@@ -334,21 +341,25 @@
       document.getElementById('form-coupon-title').textContent = 'Crear / Editar cupón';
     }
 
+    // Envía el formulario del cupón.
     function handleFormSubmit(e) {
       e.preventDefault();
       saveCouponFromForm();
     }
 
+    // Guarda el cupón como borrador.
     function handleSaveDraft() {
       saveCouponFromForm('Borrador');
     }
 
+    // Programa el cupón para una fecha.
     function handleScheduleCoupon() {
       const start = document.getElementById('form-start-date').value.trim();
       if (!start) { showToast('⚠️ Para programar el cupón indica la fecha de inicio.'); return; }
       saveCouponFromForm('Programado');
     }
 
+    // Carga un cupón en el formulario para editarlo.
     function editCoupon(rawCode) {
       const code = decodeURIComponent(rawCode || '');
       const c = DETAILED_COUPONS.find(item => item.code === code);
@@ -369,6 +380,7 @@
       showToast(`✏️ Editando cupón "${code}"`);
     }
 
+    // Muestra el cupón en la vista previa del celular.
     function previewCouponInMockup(rawCode) {
       const code = decodeURIComponent(rawCode || '');
       const c = DETAILED_COUPONS.find(item => item.code === code);
@@ -389,6 +401,7 @@
       showToast(`📱 Vista previa cargada para "${code}"`);
     }
 
+    // Activa o pausa un cupón.
     function toggleCouponStatus(rawCode) {
       const code = decodeURIComponent(rawCode || '');
       const current = serverCoupons.find(c => c.code === code);
@@ -398,6 +411,7 @@
         `Cupón "${code}" ${active ? 'reactivado' : 'pausado'}.`);
     }
 
+    // Duplica un cupón.
     async function duplicateCoupon(rawCode) {
       const code = decodeURIComponent(rawCode || '');
       const current = serverCoupons.find(c => c.code === code);
@@ -408,6 +422,7 @@
       if (await saveServerCoupons([copy, ...serverCoupons], `📋 Cupón duplicado como "${copyCode}" (pausado).`)) editCoupon(encodeURIComponent(copyCode));
     }
 
+    // Elimina un cupón.
     function deleteCoupon(rawCode) {
       const code = decodeURIComponent(rawCode || '');
       if (!confirm(`¿Estás seguro de eliminar el cupón "${code}"? Esta acción no se puede deshacer.`)) return;
@@ -415,6 +430,7 @@
     }
 
     let couponsFilterDebounceTimer = null;
+    // Filtra la tabla de cupones por texto.
     function filterCouponsTable() {
       clearTimeout(couponsFilterDebounceTimer);
       couponsFilterDebounceTimer = setTimeout(() => {
@@ -427,6 +443,7 @@
       }, 100);
     }
 
+    // Filtra la tabla de cupones por estado.
     function filterTableByStatus(status) {
       document.getElementById('co-search-table').value = status;
       renderCoupons(status);
@@ -444,6 +461,7 @@
       showToast('Mostrando cupones que vencen en los próximos 3 días');
     }
 
+    // Aplica una plantilla de reglas al formulario.
     function applyRuleTemplate(template) {
       if (template === 'baja_demanda') {
         document.getElementById('form-code').value = 'DEMANDA15';
@@ -543,6 +561,7 @@
       return `"${safe.replace(/"/g, '""')}"`;
     }
 
+    // Exporta los cupones a un archivo CSV (RF-16).
     function exportCouponsCSV() {
       const headers = ['Codigo', 'Nombre', 'Estado', 'Vigencia', 'Horario', 'Segmento', 'Usos', 'Limite', 'Push'];
       const rows = DETAILED_COUPONS.map(c => [
@@ -593,6 +612,7 @@ window.saveWeekSchedule = saveWeekSchedule;
 window.navigateWeek = navigateWeek;
 window.openAddOfferModal = openAddOfferModal;
 window.focusNewCouponForm = focusNewCouponForm;
+// Prepara un cupón sugerido desde otra pantalla del panel.
 window.prepareSuggestedCoupon = function(coupon) {
   if (window.currentUser?.role !== 'admin') return;
   editingCouponCode = null;

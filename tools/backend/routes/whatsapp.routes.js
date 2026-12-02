@@ -1,3 +1,4 @@
+// RF-05 / RF-08: rutas del webhook de WhatsApp y de las llamadas internas de n8n.
 /**
  * WhatsApp Cloud API y n8n:
  *   GET  /webhooks/whatsapp                       verificación de Meta (hub.challenge)
@@ -15,6 +16,7 @@ const { WhatsAppError } = require('../whatsapp');
 const MAX_WEBHOOK_BYTES = 1024 * 1024;
 
 // La firma de Meta se calcula sobre los bytes exactos: no se puede reconstruir desde el JSON
+// Lee el cuerpo sin modificarlo, porque la firma se calcula sobre los bytes originales.
 function readRawBody(req, limit) {
   return new Promise((resolve, reject) => {
     const chunks = [];
@@ -29,6 +31,7 @@ function readRawBody(req, limit) {
   });
 }
 
+// Atiende el webhook de Meta y las rutas internas (confirmar, enviar y atención manual).
 async function handleWhatsapp({ req, res, pathname, parsedUrl }, { whatsapp, logger }) {
   if (pathname === '/webhooks/whatsapp') {
     if (req.method === 'GET') {

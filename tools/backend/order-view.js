@@ -1,3 +1,4 @@
+// RF-08 Seguimiento e historial: vistas del pedido para el público y para el personal.
 // Vista de un pedido sin datos personales: seguimiento público (RFI-09) e historial del cliente (RFI-10).
 // Nunca incluye nombre, celular, dirección, referencia, GPS ni datos del motorizado (RNF-03).
 function publicOrderView(order) {

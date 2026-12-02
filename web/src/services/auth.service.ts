@@ -1,3 +1,4 @@
+// RF-06 Navegar y armar pedido en la app: cuentas de cliente (registro, inicio de sesión, perfil y direcciones).
 // ============================================================================
 // RETEQUEÑOS - CUENTAS DE CLIENTE (RFI-01)
 // Registro, inicio de sesión, perfil y direcciones contra /api/customers.

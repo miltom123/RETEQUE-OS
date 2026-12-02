@@ -1,3 +1,4 @@
+// RF-17 Consultar dashboard, encuestas y reseñas: reportes de ventas con filtros y exportación.
 (function() {
   'use strict';
   const el = id => document.getElementById(id);
@@ -6,11 +7,13 @@
   const size = 15;
   const labels = { new: 'Nuevo', kitchen: 'En cocina', delivery: 'En reparto', delivered: 'Entregado', cancelled: 'Cancelado' };
   function text(tag, value, className) { const node = document.createElement(tag); node.textContent = value; if (className) node.className = className; return node; }
+  // Filtros del reporte (fechas y canal).
   function params() {
     const query = new URLSearchParams({ records: el('report-records').value, undated: String(el('report-undated').checked) });
     for (const key of ['from', 'to', 'channel']) if (el(`report-${key}`).value) query.set(key, el(`report-${key}`).value);
     return query;
   }
+  // Activa o desactiva los botones de exportar.
   function exportsEnabled(enabled) {
     for (const type of ['details', 'orders', 'metrics', 'json']) {
       const link = el(`report-export-${type}`); link.setAttribute('aria-disabled', String(!enabled));
@@ -18,6 +21,7 @@
       else link.removeAttribute('href');
     }
   }
+  // Pide el reporte al servidor.
   async function fetchReport(query) {
     const res = await fetch('/api/reports?' + query, { cache: 'no-store' });
     const data = await res.json();
@@ -25,6 +29,7 @@
     if (!res.ok) throw new Error(data.error || 'No se pudo cargar el reporte.');
     return data;
   }
+  // Tarjetas de resumen del reporte.
   function summary(containerId, data, today = false) {
     const container = el(containerId); container.replaceChildren();
     const values = today ? [
@@ -44,6 +49,7 @@
     ];
     values.forEach(([label, value, note]) => { const card = document.createElement('div'); card.className = 'history-stat'; card.append(text('span', label), text('strong', value), text('small', note)); container.append(card); });
   }
+  // Gráfico de barras.
   function bars(id, points, labelKey = 'label', valueKey = 'total', formatter = money) {
     const container = el(id); container.replaceChildren();
     if (!points.length) { container.append(text('p', 'Todavía no hay ventas entregadas para este análisis.', 'report-empty')); return; }
@@ -68,6 +74,7 @@
     }
     return result;
   }
+  // Tabla de pedidos con paginación.
   function renderOrders() {
     if (!snapshot) {
       el('report-order-count').textContent = 'Sin selección disponible';
@@ -110,6 +117,7 @@
     });
     renderOrders();
   }
+  // Carga y muestra los reportes.
   async function loadReports() {
     if (window.currentUser?.role !== 'admin') return;
     const request = ++reportRequest, user = window.currentUser;
@@ -127,6 +135,7 @@
       renderOrders();
     } }
   }
+  // Limpia los reportes al cerrar sesión.
   function resetReports() {
     snapshot = null; reportRequest++;
     ['report-summary', 'report-orders', 'report-products', 'report-suggestions', 'report-daily', 'report-pairs', 'report-channels', 'report-payments'].forEach(id => el(id)?.replaceChildren());
@@ -134,6 +143,7 @@
     renderOrders();
   }
   window.loadReports = loadReports; window.resetReports = resetReports;
+  // Vuelve a cargar los reportes que se están viendo.
   window.refreshVisibleReports = function() {
     if (el('tab-reports').classList.contains('active')) loadReports();
   };

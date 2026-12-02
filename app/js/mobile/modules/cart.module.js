@@ -1,3 +1,4 @@
+// RF-06: carrito y totales de la versión anterior de la app móvil.
 /**
  * Retequeños OS - Módulo de Carrito y Totales
  */

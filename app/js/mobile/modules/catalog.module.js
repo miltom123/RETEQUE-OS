@@ -1,3 +1,4 @@
+// RF-06: catálogo y detalle de producto de la versión anterior de la app móvil.
 /**
  * Retequeños OS - Módulo de Catálogo y Detalle de Producto
  */

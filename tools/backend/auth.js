@@ -1,3 +1,4 @@
+// RF-10 Autenticar usuario del panel: sesiones de 24 horas y bloqueo por intentos fallidos.
 /**
  * Autenticación y permisos: sesiones en memoria, bloqueo por intentos fallidos,
  * PIN heredado opcional y regla de acceso de caja a pedidos del día.
@@ -9,6 +10,7 @@ const crypto = require('crypto');
 const { publicUser } = require('../users.repository');
 const { peruDay } = require('./dates');
 
+// Compara dos textos sin revelar cuánto se parecen.
 function timingSafeEqualStrings(a, b) {
   const bufA = Buffer.from(String(a));
   const bufB = Buffer.from(String(b));
@@ -16,6 +18,7 @@ function timingSafeEqualStrings(a, b) {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
+// El administrador ve todos los pedidos; caja solo los del día.
 function canAccessOrder(user, order) {
   return user.role === 'admin' || Boolean(order.createdAt && peruDay(order.createdAt) === peruDay());
 }
@@ -24,6 +27,7 @@ function createAuth({ usersRepo, adminPin = '2026', legacyPinEnabled = false }) 
   const activeSessions = new Map(); // token -> { createdAt, expiresAt, user }
   const loginAttempts = new Map(); // ip -> { count, lockedUntil }
 
+  // Revisa si la IP está bloqueada por demasiados intentos fallidos.
   function checkLoginRateLimit(ip) {
     const now = Date.now();
     const rec = loginAttempts.get(ip);
@@ -39,6 +43,7 @@ function createAuth({ usersRepo, adminPin = '2026', legacyPinEnabled = false }) 
     return { allowed: true };
   }
 
+  // Cuenta los intentos fallidos; al quinto bloquea la IP 15 minutos.
   function recordLoginAttempt(ip, success) {
     if (success) {
       loginAttempts.delete(ip);
@@ -53,6 +58,7 @@ function createAuth({ usersRepo, adminPin = '2026', legacyPinEnabled = false }) 
     loginAttempts.set(ip, rec);
   }
 
+  // Crea una sesión que dura 24 horas.
   function createSession(user = { username: 'administrador', role: 'admin', name: 'Administrador' }) {
     const token = crypto.randomBytes(32).toString('hex');
     const now = Date.now();
@@ -76,14 +82,17 @@ function createAuth({ usersRepo, adminPin = '2026', legacyPinEnabled = false }) 
     return true;
   }
 
+  // Devuelve el usuario de una sesión válida.
   function sessionUser(token) {
     return activeSessions.get(token).user;
   }
 
+  // Cierra una sesión.
   function revokeSession(token) {
     activeSessions.delete(token);
   }
 
+  // Cierra todas las sesiones de un usuario (por ejemplo, al desactivarlo).
   function revokeUserSessions(username) {
     for (const [token, session] of activeSessions) {
       if (session.user.username === username) activeSessions.delete(token);

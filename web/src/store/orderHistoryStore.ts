@@ -1,3 +1,4 @@
+// RF-08 Seguimiento e historial: guarda en el celular los pedidos hechos por este cliente.
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { CartItem } from './cartStore';

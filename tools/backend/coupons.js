@@ -1,3 +1,4 @@
+// RF-16 / RF-04: cupones del panel y sus reglas de vigencia, que el servidor aplica al cotizar.
 // Cupones que administra el panel. Se guardan en la configuración (store.config.json o la fila
 // de configuración en PostgreSQL) y el servidor los aplica al cotizar; la web nunca ve la lista.
 const TYPES = ['fixed', 'percent'];
@@ -7,6 +8,7 @@ const { sanitizeString } = require('./sanitize');
 
 class CouponError extends Error {}
 
+// Valida una fecha del cupón.
 function cleanDate(value, label) {
   if (value == null || value === '') return null;
   const text = String(value).trim();
@@ -14,6 +16,7 @@ function cleanDate(value, label) {
   return text;
 }
 
+// Valida un monto en soles.
 function money(value, label, { min = 0, max = 10000 } = {}) {
   const number = Number(value);
   if (!Number.isFinite(number) || number < min || number > max) throw new CouponError(`${label} debe estar entre ${min} y ${max}.`);
@@ -21,6 +24,7 @@ function money(value, label, { min = 0, max = 10000 } = {}) {
 }
 
 /** Valida y normaliza la lista completa de cupones antes de guardarla. */
+// Limpia y valida la lista de cupones antes de guardarla.
 function normalizeCoupons(list) {
   if (!Array.isArray(list)) throw new CouponError('La lista de cupones no es válida.');
   if (list.length > MAX_COUPONS) throw new CouponError(`Puedes tener hasta ${MAX_COUPONS} cupones.`);
@@ -50,11 +54,13 @@ function normalizeCoupons(list) {
 }
 
 /** Fecha de hoy en Tacna (Perú), para comparar con las fechas de vigencia. */
+// Fecha de hoy en hora de Perú.
 function todayInPeru(now = Date.now()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now));
 }
 
 /** Motivo por el que un cupón activo no aplica hoy, o null si está vigente. */
+// Indica si el cupón está fuera de su fecha de vigencia.
 function outsideValidity(rule, now = Date.now()) {
   const today = todayInPeru(now);
   if (rule.startDate && today < rule.startDate) return 'todavía no está vigente';

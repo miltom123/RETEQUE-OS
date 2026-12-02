@@ -1,3 +1,4 @@
+// RF-06 Navegar y armar pedido en la app: datos y configuración de la versión anterior de la app móvil.
 // ===================================================
 // RETEQUEÑOS APP MOVIL - DATOS & CONFIGURACION OFICIAL
 // ===================================================

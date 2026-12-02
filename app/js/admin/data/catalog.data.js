@@ -1,3 +1,4 @@
+// RF-15 Administrar carta y stock: carta inicial del panel (el servidor guarda la versión vigente).
 // ===================================================
 // DATA: CATALOGO DE PRODUCTOS OFICIAL 2026
 // ===================================================

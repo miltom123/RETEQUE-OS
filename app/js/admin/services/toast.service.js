@@ -1,3 +1,4 @@
+// RF-11: avisos breves en pantalla que usan el KDS y la caja.
 // ===================================================
 // TOAST SERVICE - Notificaciones en pantalla
 // ===================================================

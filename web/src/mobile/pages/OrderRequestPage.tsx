@@ -1,3 +1,4 @@
+// RF-07 Confirmar pedido desde la app: elige modalidad, horario y pago, registra el pedido y lo envía por WhatsApp con su código.
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { MessageCircle, CheckCircle2, ShieldCheck, Utensils, User, UserCheck, MapPinned } from 'lucide-react';
@@ -28,6 +29,7 @@ import { PaymentSelector } from '../components/PaymentSelector';
 import { ScheduleSelector, scheduleError } from '../components/ScheduleSelector';
 import type { LatLng } from '../components/MapPicker';
 
+// Datos del pedido ya registrado (código, total y enlace de WhatsApp).
 interface RegisteredOrder {
   code: string;
   total: number;
@@ -70,6 +72,7 @@ export const OrderRequestPage: React.FC = () => {
   const [saveAddress, setSaveAddress] = useState(false);
   const isSent = order !== null;
 
+  // Modalidad, cupón y totales del pedido.
   const mode = deliveryType === 'delivery' ? 'delivery' : 'pickup';
   const coupon = useServerCoupon(items, mode, !isSent);
 
@@ -77,6 +80,7 @@ export const OrderRequestPage: React.FC = () => {
   const discount = coupon.applied ? coupon.applied.discount : 0;
   const totalProducts = roundMoney(Math.max(0, subtotal - discount));
 
+  // Si el carrito está vacío, invita a volver al menú.
   if (items.length === 0 && !isSent) {
     return (
       <div className="p-8 text-center space-y-4 my-8">
@@ -90,6 +94,7 @@ export const OrderRequestPage: React.FC = () => {
     );
   }
 
+  // Datos del pedido que se envían al servidor (contacto, entrega, pago, horario y ubicación).
   const orderDetails = (): OrderDetails => ({
     customer: { name: fullName.trim(), phone: sanitizePhoneInput(phone) },
     mode,
@@ -102,6 +107,7 @@ export const OrderRequestPage: React.FC = () => {
     location: mode === 'delivery' ? location : undefined,
   });
 
+  // Valida contacto, dirección, método de pago y horario programado.
   const validate = (): boolean => {
     const errs: Record<string, string> = {};
     if (!fullName.trim()) errs.name = 'Por favor ingresa tu nombre completo';
@@ -176,6 +182,7 @@ export const OrderRequestPage: React.FC = () => {
     }
   };
 
+  // Al terminar, limpia el carrito y sale de la pantalla.
   const handleFinish = () => {
     const code = order?.code;
     clearCart();
@@ -184,6 +191,7 @@ export const OrderRequestPage: React.FC = () => {
     navigate(code ? `/app/seguimiento/${code}` : '/app');
   };
 
+  // Pantalla de pedido registrado con su código.
   if (order) {
     return (
       <div className="p-5 space-y-5 my-4">
@@ -246,6 +254,7 @@ export const OrderRequestPage: React.FC = () => {
     );
   }
 
+  // Formulario del pedido: datos, entrega, horario, pago y resumen.
   return (
     <div className="flex-1 flex flex-col justify-between">
       <div className="p-4 space-y-4">

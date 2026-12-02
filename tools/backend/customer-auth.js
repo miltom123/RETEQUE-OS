@@ -1,3 +1,4 @@
+// RF-06: sesión del cliente de la app con token firmado.
 /**
  * Sesión de cliente con token firmado (HMAC-SHA256): no se guarda en memoria, así que
  * sobrevive a los reinicios del servidor. Formato: <idCliente>.<expiraMs>.<firma>.
@@ -9,6 +10,7 @@ const crypto = require('crypto');
 
 const TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
+// Obtiene el secreto con el que se firman los tokens.
 function loadSecret(dataDir, envSecret) {
   if (envSecret && envSecret.length >= 32) return envSecret;
   const file = path.join(dataDir, 'secret.key');
@@ -20,6 +22,7 @@ function loadSecret(dataDir, envSecret) {
 }
 
 // `secret` puede ser una función: así el archivo de secreto se crea recién al primer uso
+// Crea y verifica los tokens de sesión del cliente.
 function createCustomerAuth({ secret, now = Date.now }) {
   let key = null;
   const sign = data => {
@@ -46,6 +49,7 @@ function createCustomerAuth({ secret, now = Date.now }) {
   return { issue, verify };
 }
 
+// Lee el token de sesión del cliente desde la petición.
 function extractCustomerToken(req) {
   return String(req.headers['x-customer-token'] || '').trim() || null;
 }

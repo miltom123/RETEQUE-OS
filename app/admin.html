@@ -25,6 +25,7 @@
   </script>
 </head>
 <body class="auth-locked">
+  <!-- RF-10 Autenticar usuario del panel: pantalla de inicio de sesión con usuario y contraseña. -->
   <section id="login-screen" class="login-screen" aria-labelledby="login-title">
     <div class="login-brand">
       <div class="login-eyebrow">RETEQUEÑOS · HUB OPERATIVO</div>
@@ -199,6 +200,7 @@
     <main>
 
       <!-- TAB 1: DASHBOARD & ANALYTICS -->
+      <!-- RF-17 Consultar dashboard: ventas, pedidos, productos más vendidos y tiempos. -->
       <section id="tab-dashboard" class="tab-content active">
         <!-- RFI-11: todo se calcula con los pedidos reales del servidor (anulados y por confirmar no cuentan como venta) -->
         <div class="dash-date-picker-wrap">
@@ -273,6 +275,7 @@
       </section>
 
       <!-- TAB 2: KDS & LIVE ORDERS — MONITOR DE COCINA Y DESPACHO EN VIVO -->
+      <!-- RF-11 Monitorear comandas en el KDS: pedidos por estado, filtros, indicadores y pedidos web por confirmar. -->
       <section id="tab-kanban" class="tab-content">
         
         <!-- Header del Módulo KDS -->
@@ -539,6 +542,7 @@
       </section>
 
       <!-- TAB 3: MENU & CATALOG STOCK -->
+      <!-- RF-15 Administrar carta y stock: tabla de productos, precios y disponibilidad. -->
       <section id="tab-catalog" class="tab-content">
         
         <div class="card" style="margin-bottom:24px;">
@@ -578,6 +582,7 @@
       </section>
 
       <!-- TAB 4: CUPONES & OFERTAS (REDISEÑO FIDEDIGNO) -->
+      <!-- RF-16 Administrar cupones y promociones: formulario, tabla y exportación de cupones. -->
       <section id="tab-promos" class="tab-content">
         
         <!-- Header del Módulo -->
@@ -1091,6 +1096,7 @@
       </section>
 
       <!-- TAB 5: CUSTOMERS & PUSH NOTIFICATIONS -->
+      <!-- RF-16 / RF-17: clientes y notificaciones push. -->
       <section id="tab-customers" class="tab-content">
         
         <div class="push-simulator-wrap">
@@ -1196,6 +1202,7 @@
       </section>
 
       <!-- TAB 5B: ENCUESTAS & RESEÑAS (feedback entrevista: reseñas sinceras, origen de la publicidad, cupón por encuesta) -->
+      <!-- RF-17 Consultar dashboard, encuestas y reseñas: encuestas y reseñas de clientes. -->
       <section id="tab-surveys" class="tab-content">
 
         <div class="kpi-grid" id="survey-kpis">
@@ -1335,6 +1342,7 @@
 
       </section>
 
+      <!-- RF-11 / RF-17: historial de pedidos con filtros y exportación. -->
       <section id="tab-history" class="tab-content" aria-label="Historial de pedidos">
         <div class="history-summary" id="history-summary"></div>
         <div class="history-card">
@@ -1350,6 +1358,7 @@
           <div class="history-pagination"><span id="history-count" aria-live="polite"></span><div><button id="history-prev" class="btn btn-outline">Anterior</button><button id="history-next" class="btn btn-outline">Siguiente</button></div></div>
         </div>
       </section>
+      <!-- RF-18 Gestionar usuarios del sistema: cuentas de caja y motorizados (RF-14). -->
       <section id="tab-users" class="tab-content" aria-label="Usuarios">
         <div class="history-card users-intro"><h2>Un equipo, dos tipos de acceso</h2><p>El administrador gestiona el negocio. Caja se encarga de los pedidos y cobros del día.</p><div class="role-grid"><div><strong>Administrador</strong><p>Historial completo, métricas, catálogo, promociones y gestión de usuarios.</p></div><div><strong>Caja</strong><p>Nuevos pedidos, pagos, resumen del día y seguimiento de cocina y despacho.</p></div></div></div>
         <div class="cash-layout">
@@ -1374,6 +1383,7 @@
           <div class="history-card"><div class="history-card-heading"><h2>Motorizados registrados</h2></div><div class="history-table-wrap"><table class="history-table"><thead><tr><th>Nombre</th><th>Celular</th><th>Estado</th><th>Acción</th></tr></thead><tbody id="drivers-rows"></tbody></table></div></div>
         </div>
       </section>
+      <!-- RF-11 / RF-12: caja del día; registro de pedidos de mostrador y resumen de ventas. -->
       <section id="tab-cash" class="tab-content" aria-label="Caja del día">
         <div id="cash-summary" class="history-summary"></div>
         <div class="cash-layout">
@@ -1392,6 +1402,7 @@
           <div class="history-card"><div class="history-card-heading"><div><h2>Pedidos de hoy</h2><p id="cash-day-label">Operación diaria · hora de Perú</p></div><button class="btn btn-outline" id="cash-refresh">Actualizar</button></div><p class="cash-scope-note">Los pagos confirmados incluyen ventas pendientes de entrega. Los pedidos sin fecha quedan disponibles para el administrador.</p><div class="history-table-wrap"><table class="history-table"><thead><tr><th>Pedido / Cliente</th><th>Estado / Pago</th><th>Total</th><th>Detalle</th></tr></thead><tbody id="cash-rows"></tbody></table></div></div>
         </div>
       </section>
+      <!-- RF-17 Consultar dashboard: reportes de ventas con filtros. -->
       <section id="tab-reports" class="tab-content" aria-label="Reportes de ventas">
         <div class="report-banner"><div><span class="report-eyebrow">DATOS PARA DECIDIR</span><h2>Ventas, detalle y oportunidades</h2><p>Analiza el histórico y descubre qué puedes probar en la próxima campaña.</p></div><button class="btn btn-outline" id="report-refresh">Actualizar</button></div>
         <div class="history-card report-filters"><label>Desde<input id="report-from" type="date"></label><label>Hasta<input id="report-to" type="date"></label><label>Canal<select id="report-channel"><option value="">Todos los canales</option><option value="caja">Caja</option><option value="app">App</option><option value="web">Web</option><option value="whatsapp">WhatsApp</option></select></label><label>Registros para exportar<select id="report-records"><option value="delivered">Ventas entregadas</option><option value="all">Todos los pedidos y estados</option></select></label><label class="report-check"><input id="report-undated" type="checkbox" checked> Incluir pedidos sin fecha</label><button class="btn btn-outline" id="report-reset">Todo el histórico</button></div>
@@ -1411,6 +1422,7 @@
   </div>
 
   <!-- Modal: Detalle de Orden -->
+  <!-- RF-12 / RF-13 / RF-14: detalle de la comanda con verificación de pago, avance de estado, despacho e impresión. -->
   <div class="modal-backdrop" id="modal-order-detail">
     <div class="modal-box">
       <div class="modal-header">
@@ -1427,6 +1439,7 @@
   </div>
 
   <!-- Modal: Crear / Editar Producto -->
+  <!-- RF-15: ventana para crear o editar un producto de la carta. -->
   <div class="modal-backdrop" id="modal-new-product">
     <div class="modal-box" style="max-width: 620px;">
       <div class="modal-header">

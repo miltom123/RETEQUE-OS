@@ -1,3 +1,4 @@
+// RF-04 Aplicar cupón en la web: consulta al servidor si el cupón es válido y cuánto descuenta.
 // ===================================================
 // CUPONES: SE VALIDAN EN EL SERVIDOR
 // La lista de códigos ya no viaja en el código de la web; el servidor responde si aplica y cuánto descuenta.
@@ -15,6 +16,7 @@ export interface CouponCheck {
   unavailable?: boolean;
 }
 
+// Valida el código con una cotización del carrito en el servidor.
 export async function validateCoupon(rawCode: string, items: CartItem[], mode: OrderMode): Promise<CouponCheck> {
   const code = (rawCode || '').trim().toUpperCase();
   if (!code) return { valid: false, message: 'Ingresa un código de cupón', discount: 0, code };

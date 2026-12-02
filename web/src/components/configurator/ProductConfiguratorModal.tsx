@@ -1,3 +1,4 @@
+// RF-02 Configurar promociones y productos: ventana por pasos (sabores, cremas, bebida, agrandar) que arma lo que va al carrito.
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
@@ -38,6 +39,7 @@ interface ProductConfiguratorModalProps {
   hideBuyNow?: boolean;
 }
 
+// Distingue si lo que se configura es una promoción o un producto.
 function isPromotion(item: ConfigurableItem): item is Promotion {
   return 'config' in item && typeof (item as Promotion).config === 'object';
 }
@@ -52,6 +54,7 @@ export const ProductConfiguratorModal: React.FC<ProductConfiguratorModalProps> =
   const addItem = useCartStore((state) => state.addItem);
   const { fullName, phone, deliveryType, address, reference, generalNotes } = useCheckoutStore();
 
+  // Qué incluye la promo (pizzas, tequeños, cremas, bebida) según su configuración.
   const isPromo = isPromotion(productOrPromo);
   const promoConfig: PromoConfig | undefined = isPromo ? productOrPromo.config : undefined;
 
@@ -193,6 +196,7 @@ export const ProductConfiguratorModal: React.FC<ProductConfiguratorModalProps> =
     }
   }, [productOrPromo, hasPizza, hasTequeños, targetTequeños, targetCreams, targetPizzasCount]);
 
+  // Si la ventana está cerrada no se dibuja nada.
   if (!isOpen || !productOrPromo) return null;
 
   // Calculo de precio base
@@ -212,6 +216,7 @@ export const ProductConfiguratorModal: React.FC<ProductConfiguratorModalProps> =
     return sum + (upgrade ? upgrade.price * count : 0);
   }, 0);
 
+  // Total por unidad y total general según lo elegido.
   const unitTotalPrice = calculatedBasePrice + drinkExtraPrice + upgradesPriceTotal;
   const grandTotalPrice = unitTotalPrice * quantity;
 
@@ -366,6 +371,7 @@ export const ProductConfiguratorModal: React.FC<ProductConfiguratorModalProps> =
     return { optionsList, spec };
   };
 
+  // "Comprar ahora": abre el formulario de datos para pedir solo este producto (RF-05).
   const handleComprarAhora = () => {
     setDirectError(null);
     setDirectStoreDown(false);
@@ -442,6 +448,7 @@ export const ProductConfiguratorModal: React.FC<ProductConfiguratorModalProps> =
     }
   };
 
+  // Agrega lo configurado al carrito (RF-03).
   const handleAddToCart = () => {
     const { optionsList, spec } = buildLine();
 
@@ -462,6 +469,7 @@ export const ProductConfiguratorModal: React.FC<ProductConfiguratorModalProps> =
     }
   };
 
+  // Ventana del configurador: pasos en acordeón, resumen y pie con el total.
   return createPortal(
     <div className="fixed inset-0 z-[9999] bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div className="modal-in relative bg-surface w-full max-w-[620px] max-h-[92vh] sm:max-h-[90vh] rounded-t-[18px] sm:rounded-[18px] shadow-[0_30px_80px_-20px_rgba(0,0,0,0.45)] flex flex-col overflow-hidden">

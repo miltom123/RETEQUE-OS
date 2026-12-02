@@ -1,3 +1,4 @@
+// RF-02: paso para repartir los sabores de tequeños hasta completar la cantidad de la promo.
 import React from 'react';
 import { ChevronUp, ChevronDown, Sparkles, Plus, Minus } from 'lucide-react';
 import { TEQUEÑO_FLAVORS } from '../configuratorData';

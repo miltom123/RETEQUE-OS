@@ -1,3 +1,4 @@
+// RF-18 Gestionar usuarios del sistema: rutas para listar, crear, editar y activar o desactivar cuentas.
 // /api/users y PATCH /api/users/:username (solo administrador; el permiso se valida en app.js)
 // El PATCH activa o desactiva una cuenta de caja, o cambia el nombre o la contraseña de cualquier cuenta.
 const { readJsonBody, sendJson } = require('../http');

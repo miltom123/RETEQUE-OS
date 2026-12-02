@@ -1,3 +1,4 @@
+// RF-01 Explorar catálogo web: sección de extras (pastelitos, bebidas y cremas) con pestañas.
 import React, { useState } from 'react';
 import { Plus, Check } from 'lucide-react';
 import { PRODUCTS, Product } from '../../data/catalog';
@@ -12,6 +13,7 @@ const META: Record<ExtraTab, { title: string; subtitle: string; label: string }>
   cremas: { label: 'Cremas', title: 'Cremas y salsas artesanales (2 oz)', subtitle: 'El secreto de un buen tequeño: sumérgelos en nuestras salsas caseras' },
 };
 
+// Productos de la pestaña elegida.
 const byCategory = (c: ExtraTab) => PRODUCTS.filter((p) => p.category === c);
 
 const ExtraRow: React.FC<{ product: Product; index: number }> = ({ product, index }) => {

@@ -1,3 +1,4 @@
+// RF-06 Navegar y armar pedido en la app: tarjeta de producto con agregar rápido y favorito.
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ShoppingCart, Heart } from 'lucide-react';
@@ -25,11 +26,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
   const favorited = isFavorite(product.id);
   const displayPrice = getProductPrice(product);
+  // Si el producto tiene opciones, el botón + abre el configurador.
   const hasOptions =
     (product.presentations && product.presentations.length > 1) ||
     product.category === 'promociones' ||
     product.category === 'tequenos';
 
+  // Botón +: agrega al carrito o abre las opciones.
   const handleQuickAdd = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -54,6 +57,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     });
   };
 
+  // Marca o quita el producto de favoritos.
   const handleFavoriteClick = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();

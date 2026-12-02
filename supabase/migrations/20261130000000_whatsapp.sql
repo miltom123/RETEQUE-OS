@@ -3,6 +3,7 @@
 -- idempotencia para que un reintento de n8n no mande dos veces el mismo mensaje.
 -- No aplicar remotamente sin autorización.
 
+-- RF-08: conversaciones de WhatsApp.
 CREATE TABLE public.whatsapp_conversations (
   "waId" text PRIMARY KEY CHECK ("waId" ~ '^[0-9]{8,15}$'),
   name text NOT NULL DEFAULT '' CHECK (length(name) <= 60),
@@ -12,6 +13,7 @@ CREATE TABLE public.whatsapp_conversations (
   "updatedAt" timestamptz NOT NULL DEFAULT now()
 );
 
+-- RF-08: mensajes de WhatsApp.
 CREATE TABLE public.whatsapp_messages (
   id text PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 200),
   direction text NOT NULL CHECK (direction IN ('in', 'out')),

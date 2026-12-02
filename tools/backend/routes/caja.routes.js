@@ -1,8 +1,10 @@
+// RF-11 / RF-12: pedido de mostrador que registra caja; los precios salen del catálogo y llega al KDS.
 // POST /api/caja/pedidos: pedido registrado por personal autenticado con precios tomados del catálogo
 const crypto = require('crypto');
 const { readJsonBody, sendJson } = require('../http');
 const { isValidPersonName, normalizePeruMobile } = require('../sanitize');
 
+// Valida los datos del pedido de caja y lo guarda con los precios del servidor.
 async function handleCaja({ req, res, pathname, currentUser }, { repos }) {
   if (pathname !== '/api/caja/pedidos' || req.method !== 'POST') return false;
   if (!currentUser) return sendJson(res, 401, { error: 'Inicia sesión para registrar pedidos.' });

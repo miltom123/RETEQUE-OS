@@ -1,3 +1,4 @@
+// RF-11 / RF-12 / RF-13 / RF-14: monitor KDS (pedidos por estado), verificación de pago, avance de estado, despacho e impresión del ticket.
 // ===================================================
 // MODULE: MONITOR KDS / PEDIDOS COCINA & DESPACHO
 // ===================================================
@@ -13,6 +14,7 @@
         .replace(/'/g, '&#39;');
     }
 
+    // Solo permite enlaces de Google Maps o WhatsApp.
     function sanitizeSafeUrl(url) {
       if (!url || typeof url !== 'string') return '';
       const trimmed = url.trim();
@@ -27,6 +29,7 @@
       const since = Date.parse((ord.statusAt && ord.statusAt[ord.status]) || ord.createdAt || '');
       return Number.isFinite(since) ? Math.max(0, Math.floor((Date.now() - since) / 60000)) : (Number(ord.elapsedMinutes) || 0);
     }
+    // Texto del tiempo que lleva el pedido en su estado.
     function statusTimeLabel(ord) {
       const m = minutesInStatus(ord);
       if (ord.status === 'delivered' || ord.status === 'cancelled') return ord.time || '';
@@ -34,13 +37,16 @@
       if (ord.status === 'delivery') return `En reparto hace ${m} min`;
       return m < 1 ? 'Recién recibido' : `Recibido hace ${m} min`;
     }
+    // Indica si el pedido está atrasado (para el contador y la alerta).
     function isOrderDelayed(ord) {
       return (ord.status === 'new' || ord.status === 'kitchen') && (ord.isDelayed || minutesInStatus(ord) >= 20);
     }
+    // Etiqueta para los pedidos programados.
     function scheduleLabel(ord) {
       if (!ord.scheduledFor) return '';
       return new Date(ord.scheduledFor).toLocaleString('es-PE', { timeZone: 'America/Lima', weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
     }
+    // Insignia con el estado del despacho al motorizado (RF-14).
     function dispatchBadgeHtml(ord) {
       const d = ord.dispatch;
       if (ord.mode !== 'delivery' || !d) return '';
@@ -54,7 +60,9 @@
       return cls ? `<span class="kds-tag-pay ${cls}">${text}</span>` : '';
     }
 
+    // Espera un momento antes de filtrar mientras se escribe.
     let kdsFilterDebounceTimer = null;
+    // Aplica los filtros del KDS (texto, tipo, pago, prioridad y fecha).
     function handleKDSFilterChange() {
       clearTimeout(kdsFilterDebounceTimer);
       kdsFilterDebounceTimer = setTimeout(() => {
@@ -66,6 +74,7 @@
       }, 120);
     }
 
+    // Limpia los filtros del KDS.
     function resetKDSFilters() {
       const s = document.getElementById('kds-search-input');
       const t = document.getElementById('kds-filter-type');
@@ -116,12 +125,14 @@
       }).join('');
     }
 
+    // Caja confirma el pedido web: pasa a la columna Nuevos.
     async function confirmWebOrder(encodedId) {
       const id = decodeURIComponent(encodedId);
       const updated = await updateOrderOnServer(id, { status: 'new' });
       if (updated) { playAlertSound(); showToast('Pedido ' + id + ' confirmado: ya está en Nuevos.'); }
     }
 
+    // Caja cancela un pedido web que el cliente no confirmó.
     async function cancelWebOrder(encodedId) {
       const id = decodeURIComponent(encodedId);
       if (!window.confirm('¿Cancelar el pedido ' + id + '? El cliente no lo confirmó por WhatsApp.')) return;
@@ -366,6 +377,7 @@
     // Pagos sin pasarela (feedback entrevista): Yape / Plin / transferencia se confirman a mano con la captura
     function isDigitalPay(ord) { return /yape|plin|transfer/i.test(ord.payMethod || ''); }
 
+    // Insignia con el estado del pago digital (RF-12).
     function payBadgeHtml(ord) {
       if (isDigitalPay(ord)) {
         const cleanId = encodeURIComponent(String(ord.id || ''));
@@ -376,6 +388,7 @@
       return `<span class="col-badge badge-blue" style="font-size:10px;">💵 ${escapeHtml(ord.payMethod || 'Efectivo')}${ord.cashWith ? ' · llevar sencillo S/ ' + (ord.cashWith - ord.total).toFixed(2) : ''}</span>`;
     }
 
+    // Guarda un cambio del pedido (estado o pago) en el servidor, evitando enviar dos a la vez.
     const pendingOrderUpdates = new Set();
     async function updateOrderOnServer(id, patch) {
       if (!window.adminAuthenticated || pendingOrderUpdates.has(id)) return null;
@@ -396,6 +409,7 @@
       } catch (error) { showToast(error.message); return null; }
       finally { pendingOrderUpdates.delete(id); }
     }
+    // Verifica el pago digital del pedido (RF-12).
     async function verifyPayment(id) {
       const order = await updateOrderOnServer(id, { verifyPayment: true });
       if (!order) return;
@@ -403,6 +417,7 @@
       showToast('Pago de ' + order.id + ' confirmado y guardado.');
     }
 
+    // Resumen de cobro: método de pago, envío y total (RF-12).
     function paymentSummaryHtml(ord) {
       const fee = ord.deliveryFee.toFixed(2);
       const cleanId = encodeURIComponent(String(ord.id || ''));
@@ -419,6 +434,7 @@
               <div style="margin-top:6px; font-size:11.5px; color:var(--text-muted);">Modalidad: <strong>Contraentrega (${escapeHtml(ord.payMethod || 'Efectivo')})</strong></div>`;
     }
 
+    // Avanza el pedido de estado; no pasa a cocina si el pago digital no está verificado (RF-13).
     async function moveOrderStatus(id, newStatus) {
       const ord = ORDERS.find(order => order.id === id);
       if (!ord) return;
@@ -524,6 +540,7 @@
       return DRIVERS;
     }
 
+    // Sección del detalle para despachar el pedido a un motorizado (RF-14).
     function dispatchSectionHtml(ord) {
       if (ord.mode !== 'delivery' || !['kitchen', 'delivery'].includes(ord.status)) return '';
       const d = ord.dispatch || {};
@@ -547,6 +564,7 @@
       </div>`;
     }
 
+    // Ofrece el pedido a los motorizados por n8n o lo asigna a mano (RF-14).
     async function dispatchOrder(encodedId, withDriver = false, manual = false) {
       const id = decodeURIComponent(encodedId);
       const select = document.getElementById('dispatch-driver-select');
@@ -565,6 +583,7 @@
       } catch (error) { showToast(error.message); }
     }
 
+    // Abre WhatsApp con la comanda para el motorizado elegido.
     function dispatchToDriverWhatsApp(ordId) {
       const ord = ORDERS.find(o => o.id === ordId);
       if (!ord) return;
@@ -601,6 +620,7 @@ ${cobro}`;
       showToast(`📲 Comanda ${ord.id} preparada para WhatsApp`);
     }
 
+    // Cierra la ventana del detalle del pedido.
     function closeOrderModal() {
       document.getElementById('modal-order-detail').classList.remove('open');
     }

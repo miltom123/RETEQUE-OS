@@ -1,3 +1,4 @@
+// RF-02: paso para elegir el sabor de cada pizza de la promo.
 import React from 'react';
 import { ChevronUp, ChevronDown, Pizza as PizzaIcon } from 'lucide-react';
 import { PIZZA_FLAVORS } from '../configuratorData';

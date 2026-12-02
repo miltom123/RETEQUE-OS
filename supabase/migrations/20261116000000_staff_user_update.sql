@@ -2,6 +2,7 @@
 -- Se vuelve a crear rtq_repository con la nueva operación; las demás no cambian.
 -- No aplicar remotamente sin autorización.
 
+-- RF-18: editar usuarios del personal.
 CREATE OR REPLACE FUNCTION public.rtq_repository(p_operation text, p_payload jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
 LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 DECLARE v_result jsonb; v_count integer;

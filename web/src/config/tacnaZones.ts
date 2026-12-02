@@ -1,3 +1,4 @@
+// RF-05: distritos de Tacna que el cliente elige para el delivery.
 // ===================================================
 // RETEQUEÑOS - DISTRITOS / ZONAS DE TACNA
 // El costo del envío lo fija y cobra directamente el repartidor

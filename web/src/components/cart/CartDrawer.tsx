@@ -1,3 +1,4 @@
+// RF-03 / RF-04 / RF-05: cajón del carrito; edita productos, aplica cupón, pide datos y registra el pedido.
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, ShoppingBag } from 'lucide-react';
@@ -14,6 +15,7 @@ import { roundMoney } from '../../lib/money';
 import { resetOrderAttempt, StoreUnavailableError, submitOrder, type OrderDetails } from '../../lib/orderApi';
 import { useServerCoupon } from '../../hooks/useServerCoupon';
 
+// Cajón lateral del carrito.
 export const CartDrawer: React.FC = () => {
   const isOpen = useCartStore((s) => s.isCartOpen);
   const closeCart = useCartStore((s) => s.closeCart);
@@ -24,6 +26,7 @@ export const CartDrawer: React.FC = () => {
   const showToast = useUiStore((s) => s.showToast);
   const { fullName, phone, deliveryType, address, reference, generalNotes } = useCheckoutStore();
 
+  // Estado del formulario: zona, errores, envío y pedido ya registrado.
   const [selectedZone, setSelectedZone] = useState<TacnaZone>(DEFAULT_TACNA_ZONE);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sent, setSent] = useState(false);
@@ -32,6 +35,7 @@ export const CartDrawer: React.FC = () => {
   // La tienda no respondió al último intento: se ofrece enviar el pedido completo por WhatsApp
   const [storeDown, setStoreDown] = useState(false);
   const [order, setOrder] = useState<{ code: string; total: number; whatsappUrl: string | null } | null>(null);
+  // Cupón validado por el servidor (RF-04).
   const mode = deliveryType === 'delivery' ? 'delivery' : 'pickup';
   const coupon = useServerCoupon(items, mode, isOpen);
   const appliedCoupon = coupon.applied;
@@ -68,6 +72,7 @@ export const CartDrawer: React.FC = () => {
 
   if (!isOpen) return null;
 
+  // Subtotal, descuento y total de referencia.
   const subtotal = roundMoney(items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0));
   const totalCount = items.reduce((sum, item) => sum + item.quantity, 0);
   const discount = appliedCoupon ? appliedCoupon.discount : 0;
@@ -84,6 +89,7 @@ export const CartDrawer: React.FC = () => {
     showToast({ message: 'Cupón removido' });
   };
 
+  // Datos del pedido que se envían al servidor.
   const orderDetails = (): OrderDetails => ({
     customer: { name: fullName.trim(), phone: sanitizePhoneInput(phone) },
     mode,
@@ -93,6 +99,7 @@ export const CartDrawer: React.FC = () => {
     couponCode: appliedCoupon?.code,
   });
 
+  // Valida nombre, celular y dirección antes de enviar.
   const validate = () => {
     const errs: Record<string, string> = {};
     if (!isValidName(fullName)) errs.fullName = MESSAGES.name;
@@ -125,6 +132,7 @@ export const CartDrawer: React.FC = () => {
     }
   };
 
+  // Vacía el carrito.
   const handleClear = () => {
     clearCart();
     coupon.remove();
@@ -137,6 +145,7 @@ export const CartDrawer: React.FC = () => {
     showToast({ message: 'Pedido vaciado. ¡Gracias por tu compra!' });
   };
 
+  // Estructura del cajón: lista de productos, datos de entrega y pie con total.
   return createPortal(
     <div className="fixed inset-0 z-[9999] overflow-hidden" role="dialog" aria-modal="true" aria-label="Tu pedido">
       <div onClick={closeCart} className="absolute inset-0 bg-black/50 backdrop-blur-[3px] fade-in" />

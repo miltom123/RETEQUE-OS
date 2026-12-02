@@ -1,3 +1,4 @@
+// RF-08 Seguimiento e historial: permite repetir un pedido anterior volviendo a llenar el carrito.
 // ===================================================
 // RETEQUEÑOS - REPETIR UN PEDIDO (RFI-10)
 // Vuelve a llenar el carrito con lo pedido. El servidor recalcula precios y stock al enviarlo.

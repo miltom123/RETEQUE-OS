@@ -1,9 +1,11 @@
+// RF-01 Explorar catálogo web: página de cremas y salsas.
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { PRODUCTS } from '../data/catalog';
 import { ProductCard } from '../components/catalog/ProductCard';
 
 export const CremasPage: React.FC = () => {
+  // Solo los productos de la categoría cremas.
   const cremas = PRODUCTS.filter((p) => p.category === 'cremas');
 
   return (

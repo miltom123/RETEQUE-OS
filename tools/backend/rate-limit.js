@@ -1,3 +1,4 @@
+// RF-05 / RF-10: limitadores que frenan el abuso (pedidos, consultas e intentos repetidos).
 // Limitador simple por clave (IP o teléfono) en una ventana de tiempo
 function createRateLimiter({ max, windowMs = 60 * 1000, message }) {
   const hits = new Map(); // clave -> { count, resetAt }

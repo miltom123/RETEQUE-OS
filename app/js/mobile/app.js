@@ -1,3 +1,4 @@
+// RF-06 / RF-07 / RF-08: núcleo de la versión anterior de la app móvil que une carrito, pedido y seguimiento.
 /**
  * Retequeños OS - Núcleo de la Aplicación Móvil
  * Orquestador principal que conecta los módulos con el runtime reactivo DCLogic.

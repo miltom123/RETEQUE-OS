@@ -1,3 +1,4 @@
+// RF-07 Confirmar pedido desde la app: libreta de direcciones guardadas de la cuenta.
 import React, { useState } from 'react';
 import { MapPin, Plus, Trash2 } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
@@ -17,6 +18,7 @@ export const AddressBook: React.FC = () => {
   const [location, setLocation] = useState<LatLng | undefined>();
   const [formError, setFormError] = useState<string | null>(null);
 
+  // Guarda una dirección nueva.
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isValidAddress(address)) { setFormError(MESSAGES.address); return; }
@@ -27,6 +29,7 @@ export const AddressBook: React.FC = () => {
     if (ok) { setAdding(false); setLabel(''); setAddress(''); setReference(''); setLocation(undefined); }
   };
 
+  // Elimina una dirección guardada.
   const remove = (index: number) => {
     if (window.confirm('¿Eliminar esta dirección?')) updateProfile({ addresses: addresses.filter((_, i) => i !== index) });
   };

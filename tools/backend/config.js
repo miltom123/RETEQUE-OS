@@ -1,3 +1,4 @@
+// Rutas de carpetas y argumentos del servidor.
 /**
  * Configuración del servidor: rutas de carpetas, argumentos de línea de comandos y tipos MIME.
  * No lee ni escribe archivos; solo calcula valores para que el resto de módulos los reciba.
@@ -6,6 +7,7 @@ const path = require('path');
 
 const ROOT_DIR = path.resolve(__dirname, '..', '..');
 
+// Calcula las carpetas del proyecto.
 function resolvePaths(rootDir = ROOT_DIR) {
   return {
     rootDir,
@@ -16,6 +18,7 @@ function resolvePaths(rootDir = ROOT_DIR) {
 }
 
 // Mismos argumentos que aceptaba tools/server.js: -p/--port, -Lan/--lan y --pin
+// Lee los argumentos de línea de comandos.
 function parseArgs(argv = [], env = {}) {
   let port = 3000;
   let bindAll = false;

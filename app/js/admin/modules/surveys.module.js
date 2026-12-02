@@ -1,7 +1,9 @@
+// RF-17 Consultar dashboard, encuestas y reseñas: encuestas y reseñas de clientes con calificación promedio.
 // ===================================================
 // MODULE: ENCUESTAS Y RESEÑAS DE CLIENTES
 // ===================================================
 
+    // Dibuja las encuestas y el promedio de calificaciones.
     function renderSurveys() {
       const kp = document.getElementById('survey-kpis');
       const total = REVIEWS.length || 1;
@@ -51,6 +53,7 @@
         .replace(/'/g, '&#39;');
     }
 
+    // Lista de reseñas con su filtro.
     function renderReviews() {
       const f = (document.getElementById('rv-filter') || {}).value || 'all';
       const rows = REVIEWS.filter(r => f === 'all' || r.source === f);
@@ -70,12 +73,14 @@
         </tr>`).join('') || '<tr><td colspan="9" style="text-align:center; padding:24px; color:var(--text-muted);">Sin respuestas para este filtro.</td></tr>';
     }
 
+    // Activa o pausa una encuesta.
     function toggleSurvey(id, active) {
       const cleanId = decodeURIComponent(id || '');
       const s = SURVEYS.find(x => x.id === cleanId);
       if (s) { s.active = active; showToast(`Encuesta ${cleanId} ${active ? 'ACTIVADA' : 'PAUSADA'} en la App y el QR`); }
     }
 
+    // Crea una encuesta nueva.
     function handleCreateSurvey(e) {
       e.preventDefault();
       const title = document.getElementById('sv-title').value.trim();
@@ -96,6 +101,7 @@
       showToast(`📋 Encuesta "${title}" publicada · QR y cupón ${couponCode || 'sin recompensa'} listos`);
     }
 
+    // Exporta las reseñas a un archivo CSV.
     function exportReviewsCSV() {
       const head = ['Fecha', 'Pedido', 'Cliente', 'Estrellas', 'Donde nos vio', 'Que mejorar', 'Comentario', 'Cupon', 'Google Review'];
       const lines = REVIEWS.map(r => [r.date, r.order, r.customer, r.stars, r.source, r.improve.join(' | '), r.comment, r.coupon || '', r.google ? 'Si' : 'No']

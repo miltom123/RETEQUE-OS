@@ -1,3 +1,4 @@
+// Migración de los datos en archivos JSON a PostgreSQL (apoya a RF-15 / RF-16 / RF-11).
 // Solo lee la carpeta indicada. No carga .env ni imprime registros o credenciales.
 const fs = require('fs');
 const path = require('path');
@@ -35,6 +36,7 @@ function unique(rows, key, location) {
     seen.add(r[key]);
   });
 }
+// Lee y valida los archivos de datos antes de migrarlos.
 function loadSnapshot(directory, options = {}) {
   const read = (name, optional = false) => {
     const file = path.join(directory, name);
@@ -132,6 +134,7 @@ SELECT public.rtq_import_catalog_config($${tag}$${products}$${tag}$::jsonb, $${t
 `;
 }
 
+// Ejecuta la migración.
 async function migrate(directory, options = {}) {
   const snapshot = loadSnapshot(directory, options);
   const report = options.catalogConfigOnly

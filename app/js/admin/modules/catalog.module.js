@@ -1,3 +1,4 @@
+// RF-15 Administrar carta y stock: tabla de productos del panel para crear, editar, agotar y eliminar.
 // ===================================================
 // MODULE: GESTION DE CARTA, PRECIOS & STOCK
 // ===================================================
@@ -14,7 +15,9 @@
     }
 
     let catalogFilterQuery = '';
+    // Espera un momento antes de filtrar mientras se escribe.
     let catalogFilterDebounceTimer = null;
+    // Filtra la tabla de la carta por texto.
     function filterCatalogTable(val) {
       catalogFilterQuery = (val || '').toLowerCase().trim();
       clearTimeout(catalogFilterDebounceTimer);
@@ -27,6 +30,7 @@
       }, 100);
     }
 
+    // Dibuja la tabla de productos con su precio y stock.
     function renderCatalog() {
       const tbody = document.getElementById('catalog-table-body');
       if (!tbody) return;
@@ -132,6 +136,7 @@
       return data;
     }
 
+    // Reemplaza el producto en la lista después de guardarlo.
     function replaceProduct(saved) {
       const idx = CATALOG.findIndex(p => p.id === saved.id);
       if (idx > -1) CATALOG[idx] = saved; else CATALOG.unshift(saved);
@@ -139,6 +144,7 @@
       renderCatalog();
     }
 
+    // Marca un producto como disponible o agotado.
     async function toggleStock(id, inStock) {
       const prod = CATALOG.find(p => p.id === id);
       if (!prod) return;
@@ -194,11 +200,13 @@
       document.getElementById('modal-new-product').classList.add('open');
     }
 
+    // Cierra la ventana de producto.
     function closeProductModal() {
       const modal = document.getElementById('modal-new-product');
       if (modal) modal.classList.remove('open');
     }
 
+    // Elige el ícono del producto.
     function selectProductIcon(emoji) {
       document.getElementById('prod-icon').value = emoji;
       document.querySelectorAll('#emoji-picker .emoji-btn').forEach(btn => {
@@ -210,6 +218,7 @@
       });
     }
 
+    // Valida y guarda un producto nuevo o editado.
     async function handleSaveProduct(e) {
       e.preventDefault();
       const editId = document.getElementById('prod-edit-id').value;
@@ -251,6 +260,7 @@
       }
     }
 
+    // Elimina un producto de la carta.
     async function handleDeleteProduct() {
       const editId = document.getElementById('prod-edit-id').value;
       if (!editId) return;

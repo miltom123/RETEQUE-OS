@@ -1,9 +1,11 @@
+// RF-01 / RF-02: tarjeta de combo o promoción; al hacer clic abre su configurador.
 import React from 'react';
 import { Promotion } from '../../data/promotions';
 import { formatMoney } from '../../lib/money';
 import { useProductActions } from '../../lib/productActions';
 import { ImageWithFallback } from '../ui/ImageWithFallback';
 
+// Etiqueta visible según el tipo de promoción.
 const CATEGORY_LABEL: Record<Promotion['category'], string> = {
   tequenos: 'Tequeños',
   'pizza-tequenos': 'Pizza + tequeños',
@@ -17,6 +19,7 @@ interface PromotionCardProps {
 
 /** Tarjeta compacta de combo: una sola acción (abrir el configurador). */
 export const PromotionCard: React.FC<PromotionCardProps> = ({ promotion, index = 0 }) => {
+  // Clic en la tarjeta: abre el configurador de la promoción (RF-02).
   const { openPromo } = useProductActions();
 
   return (

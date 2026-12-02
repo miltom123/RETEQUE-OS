@@ -1,3 +1,4 @@
+// RF-05: datos del negocio (WhatsApp, dirección, horario) que usa la web.
 // Datos del negocio. Todo lo que aparece en la web sale de aquí.
 // Los campos marcados "confirmar" deben validarse con Retequeños antes de publicar.
 export const siteConfig = {

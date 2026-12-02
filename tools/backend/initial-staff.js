@@ -1,3 +1,4 @@
+// RF-18 / RF-10: crea las primeras cuentas del panel cuando la base llega vacía.
 // Primeras cuentas del equipo en PostgreSQL. La base nueva llega sin usuarios y nadie podría entrar
 // al panel; si no hay ninguno, se crean con las contraseñas que el propietario puso en el entorno.
 // Nunca se usa una contraseña por defecto y nunca se tocan cuentas que ya existen.

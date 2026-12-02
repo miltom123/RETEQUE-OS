@@ -1,3 +1,4 @@
+// RF-06 Navegar y armar pedido en la app: registro de una cuenta de cliente.
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { User, Mail, Phone, Lock, UserPlus, ArrowRight, AlertCircle, UserCheck } from 'lucide-react';
@@ -29,6 +30,7 @@ export const RegisterPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
 
+  // Valida los datos y crea la cuenta.
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);

@@ -1,3 +1,4 @@
+// RF-01 Explorar catálogo web: página de promociones con filtro por tipo de combo.
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PROMOTIONS, PromotionCategory } from '../data/promotions';
@@ -15,6 +16,7 @@ const FILTERS: { id: Filter; label: string }[] = [
 export const PromocionesPage: React.FC = () => {
   const [filter, setFilter] = useState<Filter>('todos');
 
+  // Promociones según el filtro elegido.
   const filteredPromos = PROMOTIONS.filter((promo) => filter === 'todos' || promo.category === filter);
 
   return (

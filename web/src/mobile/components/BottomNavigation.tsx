@@ -1,3 +1,4 @@
+// RF-06 Navegar y armar pedido en la app: barra inferior con las pantallas principales.
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { Home, Utensils, Sparkles, ClipboardList, ShoppingBag } from 'lucide-react';
@@ -6,6 +7,7 @@ import { useCartStore } from '../../store/cartStore';
 export const BottomNavigation: React.FC = () => {
   const totalCount = useCartStore((s) => s.getTotalCount());
 
+  // Accesos de la barra inferior.
   const navItems = [
     { to: '/app', label: 'Inicio', icon: Home, end: true },
     { to: '/app/menu', label: 'Menú', icon: Utensils, end: false },

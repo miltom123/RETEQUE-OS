@@ -1,3 +1,4 @@
+// RF-18 Gestionar usuarios del sistema: reglas de nombre y contraseña del personal.
 // Reglas de nombre y contraseña del personal, iguales para JSON y PostgreSQL
 const { isValidPersonName } = require('./sanitize');
 

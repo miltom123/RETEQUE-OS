@@ -1,3 +1,4 @@
+// RF-06: perfil, reseñas y notificaciones de la versión anterior de la app móvil.
 /**
  * Retequeños OS - Módulo de Perfil, Reseñas y Notificaciones
  */

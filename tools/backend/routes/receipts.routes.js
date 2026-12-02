@@ -1,3 +1,4 @@
+// RF-12 Verificar pago digital: el cliente sube la constancia y el personal la ve antes de pasar a cocina.
 /**
  * Constancia de pago Yape / Plin / transferencia (RFI-08, RFI-13).
  *   POST /api/public/orders/:id/receipt  cliente, cabecera x-order-token (la entregada al crear el pedido)
@@ -29,11 +30,13 @@ function decodeImage(dataUrl) {
   return { buffer, type: match[1], ext: type.ext };
 }
 
+// Comprueba el token del pedido para permitir subir la constancia.
 function validOrderToken(order, token) {
   if (!order || !order.accessTokenHash || !/^[a-f0-9]{32}$/.test(token || '')) return false;
   return crypto.timingSafeEqual(Buffer.from(sha256(token), 'hex'), Buffer.from(order.accessTokenHash, 'hex'));
 }
 
+// Rutas para subir (cliente) y ver (personal) la constancia de pago.
 async function handleReceipts({ req, res, pathname, currentUser }, { repos, checkReceiptLimit }) {
   const upload = pathname.match(/^\/api\/public\/orders\/([^/]+)\/receipt$/);
   const view = pathname.match(/^\/api\/pedidos\/([^/]+)\/receipt$/);

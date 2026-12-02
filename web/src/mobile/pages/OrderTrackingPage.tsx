@@ -1,3 +1,4 @@
+// RF-08 Seguimiento e historial: muestra el estado del pedido (recibido, confirmado, cocina, reparto, entregado) y permite subir el pago.
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { CheckCircle2, Circle, Paperclip, RefreshCw, XCircle } from 'lucide-react';
@@ -9,6 +10,7 @@ import { siteConfig } from '../../config/site';
 /** Seguimiento del pedido (RFI-09): se actualiza solo cada 10 s mientras la pantalla está abierta. */
 const POLL_MS = 10000;
 
+// Pasos del estado del pedido.
 const STEPS: { key: OrderStatus['status']; label: string; help: string }[] = [
   { key: 'pending_confirmation', label: 'Recibido', help: 'Envía el código por WhatsApp para que caja lo confirme.' },
   { key: 'new', label: 'Confirmado', help: 'Caja confirmó tu pedido.' },
@@ -17,6 +19,7 @@ const STEPS: { key: OrderStatus['status']; label: string; help: string }[] = [
   { key: 'delivered', label: 'Entregado', help: '¡Buen provecho!' },
 ];
 
+// Hora legible de cada estado.
 const time = (iso?: string | null) =>
   iso ? new Date(iso).toLocaleString('es-PE', { timeZone: 'America/Lima', weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
 
@@ -28,6 +31,7 @@ export const OrderTrackingPage: React.FC = () => {
   const [uploading, setUploading] = useState(false);
   const [uploadMsg, setUploadMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
+  // Consulta el estado del pedido en el servidor.
   const load = useCallback(async () => {
     try {
       setOrder(await fetchOrderStatus(code));
@@ -37,12 +41,14 @@ export const OrderTrackingPage: React.FC = () => {
     }
   }, [code]);
 
+  // Se actualiza solo mientras la pantalla está visible.
   useEffect(() => {
     load();
     const timer = setInterval(() => { if (!document.hidden) load(); }, POLL_MS);
     return () => clearInterval(timer);
   }, [load]);
 
+  // Sube la constancia de pago digital (RF-12).
   const onReceipt = async (file: File | undefined) => {
     if (!file || !local) return;
     setUploading(true);
@@ -58,6 +64,7 @@ export const OrderTrackingPage: React.FC = () => {
     }
   };
 
+  // Pedido no encontrado o aún cargando.
   if (!order) {
     return (
       <div className="p-8 text-center space-y-3">
@@ -67,11 +74,13 @@ export const OrderTrackingPage: React.FC = () => {
     );
   }
 
+  // Pasos según la modalidad (el recojo no tiene reparto).
   const steps = order.mode === 'pickup' ? STEPS.filter((s) => s.key !== 'delivery').map((s) => (s.key === 'delivered' ? { ...s, label: 'Recogido' } : s)) : STEPS;
   const current = steps.findIndex((s) => s.key === order.status);
   const cancelled = order.status === 'cancelled';
   const needsReceipt = isDigitalPay(order.payMethod) && !order.payVerified && !cancelled && order.status !== 'delivered';
 
+  // Línea de tiempo de estados y detalle del pedido.
   return (
     <div className="p-4 space-y-4 pb-8">
       <div className="bg-white border border-[#EFE6D6] rounded-3xl p-5 shadow-sm space-y-1">

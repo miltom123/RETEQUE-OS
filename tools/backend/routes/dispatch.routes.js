@@ -1,3 +1,4 @@
+// RF-14 Despachar pedidos con n8n: el motorizado toma el pedido y se administra la lista de motorizados.
 /**
  * Despacho al motorizado (RFI-14):
  *   POST /api/pedidos/:id/dispatch   (personal) { driverId?, manual? } ofrece al grupo o asigna directo
@@ -15,6 +16,7 @@ const { staffOrderView } = require('../order-view');
 const HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const escapeHtml = value => String(value).replace(/[&<>"']/g, c => HTML_ESCAPES[c]);
 
+// Página donde el motorizado confirma que toma el pedido.
 function takePage(orderId) {
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tomar pedido ${escapeHtml(orderId)}</title>
@@ -32,6 +34,7 @@ const d=await r.json();m.style.color=r.ok?'#13A24D':'#C81E1E';m.textContent=r.ok
 </script></body></html>`;
 }
 
+// Rutas de despacho: tomar pedido, estado para n8n y motorizados.
 async function handleDispatch({ req, res, pathname, parsedUrl, currentUser }, deps) {
   const { repos, dispatcher, checkTakeLimit } = deps;
 

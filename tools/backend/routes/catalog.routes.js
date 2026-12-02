@@ -1,3 +1,4 @@
+// RF-15 Administrar carta y stock: rutas para ver, crear, cambiar stock y eliminar productos.
 // /api/catalog: lectura pública; alta, stock y baja solo de administrador
 const { extractToken, readJsonBody, sendJson } = require('../http');
 
@@ -23,6 +24,7 @@ async function handleCatalog({ req, res, pathname }, { repos, auth }) {
     }
   }
 
+  // Marca un producto como disponible o agotado.
   if (pathname.startsWith('/api/catalog/') && pathname.endsWith('/stock') && req.method === 'PATCH') {
     const token = extractToken(req);
     if (!await auth.isValidSession(token)) {
@@ -42,6 +44,7 @@ async function handleCatalog({ req, res, pathname }, { repos, auth }) {
     }
   }
 
+  // Elimina un producto de la carta (solo administrador).
   if (pathname.startsWith('/api/catalog/') && req.method === 'DELETE') {
     const token = extractToken(req);
     if (!await auth.isValidSession(token)) {

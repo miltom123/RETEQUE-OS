@@ -1,3 +1,4 @@
+// RF-03: fila de un producto del carrito con su detalle, cantidad y botón de quitar.
 import React from 'react';
 import { Trash2, Plus, Minus } from 'lucide-react';
 import { formatMoney } from '../../lib/money';

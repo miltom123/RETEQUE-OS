@@ -1,3 +1,4 @@
+// RF-02: paso para elegir la bebida de la promo (algunas llevan costo extra).
 import React from 'react';
 import { ChevronUp, ChevronDown } from 'lucide-react';
 import { DRINKS, DrinkOption } from '../configuratorData';

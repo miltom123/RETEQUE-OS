@@ -1,3 +1,4 @@
+// RF-06: interruptores que activan o no las cuentas de cliente y los controles de diseño.
 // Interruptores de funciones. Se leen al compilar desde las variables de entorno de Vite (ver web/.env.example).
 
 // Cuentas de cliente (RFI-01): reales en el servidor (/api/customers). Activas salvo VITE_CUSTOMER_ACCOUNTS=false.

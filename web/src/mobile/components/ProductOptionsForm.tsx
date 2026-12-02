@@ -1,3 +1,4 @@
+// RF-02 / RF-06: opciones del producto (tamaño, cremas incluidas y extras) antes de agregarlo.
 import React, { useState } from 'react';
 import { Check, Minus, Plus, ShoppingCart } from 'lucide-react';
 import { CREMAS_EXTRAS } from '../../data/catalog';
@@ -13,6 +14,7 @@ import { useUiStore } from '../../store/uiStore';
  * Opciones de un producto de la carta (RFI-03): tamaño, cremas incluidas, extras con precio,
  * cantidad y notas para cocina. Los extras usan los mismos IDs que el servidor, que recalcula el precio.
  */
+// Cremas incluidas sin costo.
 const INCLUDED_CREAMS = 2;
 const MAX_QTY = 50;
 
@@ -56,6 +58,7 @@ export const ProductOptionsForm: React.FC<ProductOptionsFormProps> = ({ product,
       return copy;
     });
 
+  // Arma la línea con lo elegido y la agrega al carrito (RF-03).
   const handleAdd = () => {
     const creamLabels = included.map((id) => `Crema incluida: ${CREAMS.find((c) => c.id === id)?.name.replace(' (2 oz)', '') || id}`);
     const extraLabels = extras.filter((e) => extraCounts[e.id]).map((e) => `+ ${extraCounts[e.id]} x ${e.label}`);

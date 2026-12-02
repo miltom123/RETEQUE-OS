@@ -1,3 +1,4 @@
+// RF-05 / RF-06 / RF-07: validaciones y filtros de los campos que escribe el cliente (celular, nombre, correo, dirección y cupón).
 /**
  * Validaciones y filtros de entrada compartidos por todos los formularios.
  * Regla general: el filtro (`sanitize…`) bloquea lo que no se puede escribir mientras el

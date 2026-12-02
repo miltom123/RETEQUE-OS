@@ -1,3 +1,4 @@
+// RF-01 / RF-15: la web lee precios y stock que se administran desde el panel.
 // ===================================================
 // RETEQUEÑOS - SINCRONIZACIÓN CON EL CATÁLOGO DEL SERVIDOR
 // La carta local trae fotos y textos; el servidor decide precios y stock.
@@ -30,8 +31,10 @@ interface ServerProduct {
   options: { presentations?: ServerOption[]; extras?: ServerOption[]; drinks?: ServerOption[] } | null;
 }
 
+// URL base de la API (vacía = mismo dominio).
 export const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
+// Productos que el servidor marcó como agotados.
 const soldOut = new Set<string>(); // IDs locales agotados según el servidor
 
 export function isSoldOut(localId: string): boolean {
@@ -63,6 +66,7 @@ export async function syncCatalogWithServer(): Promise<boolean> {
   if (!Array.isArray(data) || data.length === 0) return false;
   const byId = new Map((data as ServerProduct[]).map((p) => [p.id, p]));
 
+  // Aplica precio, presentaciones y stock del servidor a los tequeños, pizzas y demás productos.
   for (const product of PRODUCTS) {
     const ref = SERVER_REFS[product.id];
     const remote = ref && byId.get(ref.productId);
@@ -86,6 +90,7 @@ export async function syncCatalogWithServer(): Promise<boolean> {
     }
   }
 
+  // Lo mismo para las promociones y combos.
   for (const promo of PROMOTIONS) {
     const remote = byId.get(SERVER_REFS[promo.id]?.productId || '');
     if (!remote) continue;

@@ -1,3 +1,4 @@
+-- RF-15 / RF-16: importación de la carta y la configuración.
 -- Importación limitada para pruebas remotas autorizadas por el propietario.
 -- Esta función NO recibe pedidos ni usuarios y NO escribe en sus tablas.
 CREATE FUNCTION public.rtq_import_catalog_config(p_products jsonb, p_config jsonb) RETURNS jsonb

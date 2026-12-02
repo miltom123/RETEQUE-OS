@@ -1,3 +1,4 @@
+// RF-06: estado inicial de la versión anterior de la app móvil.
 /**
  * Retequeños OS - Estado Inicial de la App Móvil
  */

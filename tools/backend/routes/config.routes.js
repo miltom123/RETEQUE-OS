@@ -1,3 +1,4 @@
+// RF-16 / RF-15: configuración del negocio (delivery, cupones y promociones) que edita el administrador.
 // /api/config: lectura pública, modificación solo de administrador
 const { extractToken, readJsonBody, sendJson } = require('../http');
 const { normalizeCoupons } = require('../coupons');
@@ -8,6 +9,7 @@ const TEXT_FIELDS = { name: 60, city: 60, address: 120, hours: 80, whatsappDispl
 const URL_FIELDS = ['mapsUrl', 'instagramUrl', 'facebookUrl'];
 
 // Solo pasan los campos conocidos, limpios; cualquier otro se rechaza
+// Valida los campos permitidos de la configuración.
 function validateConfigPatch(patch) {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new Error('Configuración inválida.');
   const clean = {};
@@ -27,6 +29,7 @@ function validateConfigPatch(patch) {
   return clean;
 }
 
+// Lectura pública y modificación solo para el administrador.
 async function handleConfig({ req, res, pathname, currentUser }, { repos, auth }) {
   if (pathname !== '/api/config') return false;
 

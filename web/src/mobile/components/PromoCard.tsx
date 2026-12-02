@@ -1,3 +1,4 @@
+// RF-06 / RF-02: tarjeta de promoción; abre el configurador de sabores y cremas.
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ShoppingCart, Heart, Sparkles } from 'lucide-react';
@@ -24,6 +25,7 @@ export const PromoCard: React.FC<PromoCardProps> = ({
   const favorited = isFavorite(product.id);
   const displayPrice = getProductPrice(product);
 
+  // Abre el configurador o agrega directo al carrito.
   const handleAction = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -48,6 +50,7 @@ export const PromoCard: React.FC<PromoCardProps> = ({
     });
   };
 
+  // Marca o quita la promo de favoritos.
   const handleFavoriteClick = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();

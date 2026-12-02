@@ -1,3 +1,4 @@
+// RF-01 Explorar catálogo web: banner principal con los pasos para pedir.
 import React from 'react';
 import { ArrowRight } from 'lucide-react';
 import { PROMOTIONS } from '../../data/promotions';
@@ -9,6 +10,7 @@ interface HeroBannerProps {
   onSeePromos: () => void;
 }
 
+// Pasos que se muestran bajo el banner.
 const STEPS = ['Elige tu promo', 'Arma tus sabores', 'Confirma por WhatsApp'];
 
 export const HeroBanner: React.FC<HeroBannerProps> = ({ onSeePromos }) => {

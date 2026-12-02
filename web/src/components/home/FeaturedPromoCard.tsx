@@ -1,3 +1,4 @@
+// RF-01 / RF-02: tarjeta grande de las promos destacadas del inicio.
 import React from 'react';
 import type { Promotion } from '../../data/promotions';
 import { formatMoney } from '../../lib/money';

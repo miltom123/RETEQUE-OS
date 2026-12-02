@@ -1,3 +1,4 @@
+// RF-01 Explorar catálogo web: reúne todas las categorías en una sola lista de productos.
 // ===================================================
 // RETEQUEÑOS - CATALOGO MAESTRO UNIFICADO
 // Arquitectura modular por dominios de categorías
@@ -19,6 +20,7 @@ import { PASTELITOS_PRODUCTS } from './catalog/pastelitos';
 import { CREMAS_PRODUCTS } from './catalog/cremas';
 import { PROMOTIONS } from './promotions';
 
+// Las promociones también se tratan como productos de la categoría "promociones".
 const PROMO_PRODUCTS: Product[] = PROMOTIONS.map((promo) => ({
   id: promo.id,
   slug: promo.slug,
@@ -32,6 +34,7 @@ const PROMO_PRODUCTS: Product[] = PROMOTIONS.map((promo) => ({
   featured: promo.featuredHome,
 }));
 
+// Lista final de productos que muestra la carta.
 export const PRODUCTS: Product[] = [
   ...TEQUENOS_PRODUCTS,
   ...PROMO_PRODUCTS,

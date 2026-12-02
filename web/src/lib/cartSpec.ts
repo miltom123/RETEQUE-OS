@@ -1,3 +1,4 @@
+// RF-02 / RF-03: arma la línea del carrito en el formato que el servidor usa para calcular el precio.
 // ===================================================
 // RETEQUEÑOS - LÍNEA DEL CARRITO PARA EL SERVIDOR
 // El servidor calcula el precio con esto; el precio que muestra la web es solo referencia.
@@ -26,6 +27,7 @@ export interface LineSpec {
   details?: string;
 }
 
+// Datos mínimos de un ítem para armar su línea.
 interface SpecSource {
   productId: string;
   selectedPresentation?: string;

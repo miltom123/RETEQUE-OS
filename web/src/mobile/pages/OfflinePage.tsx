@@ -1,8 +1,10 @@
+// RF-09 Instalar la app como PWA: pantalla que se muestra cuando no hay conexión.
 import React from 'react';
 import { WifiOff, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 export const OfflinePage: React.FC = () => {
+  // Vuelve a cargar cuando regresa la conexión.
   const handleReload = () => {
     window.location.reload();
   };

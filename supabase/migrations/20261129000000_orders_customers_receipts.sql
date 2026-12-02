@@ -4,6 +4,7 @@
 -- en archivos del servidor, que se pierden al redesplegar.
 -- No aplicar remotamente sin autorización.
 
+-- RF-06 / RF-08 / RF-12: datos del cliente, programación y constancia en el pedido.
 ALTER TABLE public.orders
   ADD COLUMN "customerId" text,
   ADD COLUMN "scheduledFor" timestamptz,
@@ -16,6 +17,7 @@ CREATE INDEX orders_customer_idx ON public.orders ("customerId") WHERE "customer
 -- Lo elegido en cada línea (tamaño, extras, bebida): permite repetir un pedido
 ALTER TABLE public.order_items ADD COLUMN spec jsonb CHECK (spec IS NULL OR jsonb_typeof(spec) = 'object');
 
+-- RF-06: cuentas de clientes.
 CREATE TABLE public.customers (
   id text PRIMARY KEY CHECK (id ~ '^cli_[a-f0-9]{16}$'),
   email text NOT NULL UNIQUE CHECK (email = lower(email) AND length(email) <= 120),
@@ -29,6 +31,7 @@ CREATE TABLE public.customers (
 );
 
 -- Foto de la constancia de pago; hasta 2 MB (el backend ya lo valida)
+-- RF-12: constancias de pago.
 CREATE TABLE public.order_receipts (
   order_id text PRIMARY KEY REFERENCES public.orders(id) ON DELETE CASCADE,
   type text NOT NULL CHECK (type IN ('image/jpeg', 'image/png', 'image/webp')),

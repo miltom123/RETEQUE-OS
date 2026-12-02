@@ -1,3 +1,4 @@
+// RF-06 / RF-03: línea del carrito en la app con cantidad y botón de quitar.
 import React from 'react';
 import { Trash2, Plus, Minus } from 'lucide-react';
 import { CartItem as CartItemType } from '../../types/cart';

@@ -1,3 +1,4 @@
+// RF-14 / RF-08: genera el flujo de n8n que atiende WhatsApp y avisa los cambios de estado del pedido.
 // Genera whatsapp-pedidos.workflow.json (flujo de n8n para importar). Ejecutar:
 //   node automation/n8n/generar-whatsapp-pedidos.js
 // El flujo no guarda credenciales: usa variables de entorno de n8n (RTQ_API_URL, RTQ_N8N_TOKEN,
@@ -30,6 +31,7 @@ node('Tipo de evento', 'switch', 3, { rules: { values: [
   { conditions: condition([equals('={{ $json.body.event }}', 'order.status_changed', 's2')]).conditions, renameOutput: true, outputKey: 'Estado' },
 ] }, options: {} }, [440, 300]);
 
+// Flujo del mensaje del cliente (confirmar pedido por código).
 // --- Mensaje del cliente ---
 node('¿Lo atiende una persona?', 'if', 2, condition([{ id: 'h1', leftValue: '={{ $json.body.handoff }}', rightValue: true, operator: { type: 'boolean', operation: 'equals' } }]), [660, 160]);
 node('¿Qué escribió?', 'switch', 3, { rules: { values: [
@@ -70,6 +72,7 @@ const text = ev.activeOrderId
   : '¡Hola! Para pedir entra a nuestra web y al terminar envíanos el código RTQ-… que te aparece. Si prefieres que te atienda una persona, escribe "asesor".';
 return { json: { waId: ev.waId, orderId: ev.activeOrderId || null, text, key: 'ayuda-' + ev.messageId } };` }, [1100, 420]);
 
+// Flujo del cambio de estado del pedido (seguimiento).
 // --- Cambio de estado del pedido ---
 node('Redactar estado', 'code', 2, { mode: 'runOnceForAllItems', jsCode: `// Solo se escribe en los estados que le importan al cliente; en los demás no sale nada
 const ev = $input.first().json.body;
@@ -87,6 +90,7 @@ return [{ json: { waId: ev.waId, orderId: ev.orderId, text: t[1], statusText: t[
 // Un solo nodo de envío: la API usa el texto dentro de las 24 horas y la plantilla fuera de ellas
 post('Enviar por WhatsApp', '/api/internal/whatsapp/send', `={{ JSON.stringify({ waId: $json.waId, orderId: $json.orderId, text: $json.text, idempotencyKey: $json.key, template: $json.statusText ? { name: $env.WHATSAPP_TEMPLATE_ESTADO || 'rtq_estado_pedido', language: 'es', params: [$json.orderId, $json.statusText] } : undefined }) }}`, [1560, 300]);
 
+// Une los nodos del flujo y arma el archivo final.
 const connections = {
   'Evento RETEQUE-OS': { main: [[{ node: 'Token válido', type: 'main', index: 0 }]] },
   'Token válido': { main: [[{ node: 'Tipo de evento', type: 'main', index: 0 }], []] },

@@ -1,3 +1,4 @@
+// RF-10 / RF-11: arranque del panel; reloj del KDS, navegación por pestañas y carga de cada módulo.
 // ===================================================
 // RETEQUEÑOS ADMIN - APLICACIÓN PRINCIPAL & BOOTSTRAP
 // ===================================================
@@ -55,6 +56,7 @@ function initNavigation() {
 
       const topAction = document.getElementById('topbar-action-btn');
       if (topAction) topAction.hidden = !['tab-dashboard', 'tab-kanban', 'tab-promos'].includes(tabId);
+      // Al abrir cada pestaña se cargan sus datos (historial, caja, usuarios, reportes, cupones).
       if (tabId === 'tab-history' && window.renderOrderHistory) window.renderOrderHistory();
       if (tabId === 'tab-cash' && window.loadCashCatalog) window.loadCashCatalog();
       if (tabId === 'tab-users' && window.loadUsers) window.loadUsers();
@@ -90,6 +92,7 @@ function initNavigation() {
 // Global App Initialization
 let adminStarted = false;
 window.startAdminApp = function() {
+  // Arranca la sincronización de pedidos y dibuja todos los módulos del panel.
   if (adminStarted) { window.startOrderSync(); return; }
   adminStarted = true;
   if (window.startOrderSync) window.startOrderSync();

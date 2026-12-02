@@ -1,3 +1,4 @@
+// RF-01 Explorar catálogo web: buscador de la carta (por nombre, descripción o categoría).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { PROMOTIONS, Promotion } from '../../data/promotions';
@@ -11,6 +12,7 @@ interface SearchBoxProps {
   autoFocus?: boolean;
 }
 
+// Un resultado puede ser una promoción o un producto.
 type SearchResult =
   | { kind: 'promo'; item: Promotion; name: string; price: number; image: string; category: string }
   | { kind: 'product'; item: Product; name: string; price: number; image: string; category: string };
@@ -35,6 +37,7 @@ export const SearchBox: React.FC<SearchBoxProps> = ({ autoFocus = false }) => {
   const { openProduct, openPromo } = useProductActions();
   const setSearchOpen = useUiStore((s) => s.setSearchOpen);
 
+  // Busca en promos y productos (desde 2 letras, máximo 8 resultados).
   const results = useMemo<SearchResult[]>(() => {
     const q = normalize(term.trim());
     if (q.length < 2) return [];
@@ -61,6 +64,7 @@ export const SearchBox: React.FC<SearchBoxProps> = ({ autoFocus = false }) => {
     return [...promos, ...products].slice(0, 8);
   }, [term]);
 
+  // Cierra el listado al hacer clic fuera del buscador.
   useEffect(() => {
     const onDocumentClick = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
@@ -71,6 +75,7 @@ export const SearchBox: React.FC<SearchBoxProps> = ({ autoFocus = false }) => {
     return () => document.removeEventListener('mousedown', onDocumentClick);
   }, []);
 
+  // Al elegir un resultado se abre su promo o producto.
   const pick = (res: SearchResult) => {
     setIsOpen(false);
     setTerm('');
@@ -81,6 +86,7 @@ export const SearchBox: React.FC<SearchBoxProps> = ({ autoFocus = false }) => {
 
   const showNoResults = isOpen && term.trim().length >= 2 && results.length === 0;
 
+  // Caja de búsqueda con el listado de resultados.
   return (
     <div ref={containerRef} className="relative">
       <div className="relative">

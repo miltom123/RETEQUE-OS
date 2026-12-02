@@ -1,3 +1,4 @@
+// RF-01 Explorar catálogo web: página de tequeños con filtros por tipo (clásicos / especiales) y cantidad.
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { SlidersHorizontal } from 'lucide-react';
@@ -5,9 +6,11 @@ import { PRODUCTS } from '../data/catalog';
 import { ProductCard } from '../components/catalog/ProductCard';
 
 export const TequenosPage: React.FC = () => {
+  // Filtros elegidos por el cliente.
   const [subfilter, setSubfilter] = useState<'todos' | 'clasicos' | 'especiales'>('todos');
   const [quantityFilter, setQuantityFilter] = useState<'10' | '20' | null>(null);
 
+  // Tequeños separados en clásicos y especiales.
   const tequenos = PRODUCTS.filter((p) => p.category === 'tequenos');
 
   const clasicos = tequenos.filter((p) => p.subcategory === 'clasicos');

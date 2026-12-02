@@ -1,3 +1,4 @@
+// RF-17 Consultar dashboard, encuestas y reseñas: indicadores de ventas, pedidos y productos más vendidos.
 // ===================================================
 // MODULE: DASHBOARD CON DATOS REALES (RFI-11)
 // Ventas, pedidos y productos más pedidos se calculan con window.ORDERS, que el
@@ -22,6 +23,7 @@
     const isSale = o => o.createdAt && !['cancelled', 'pending_confirmation'].includes(o.status);
     const isDigital = o => /yape|plin|transfer/i.test(o.payMethod || '');
 
+    // Suma las ventas que cumplen un filtro de fecha.
     function salesFor(filter) {
       const list = (window.ORDERS || []).filter(o => isSale(o) && filter(limaParts(o.createdAt)));
       return { list, total: Math.round(list.reduce((s, o) => s + Math.round((Number(o.total) || 0) * 100), 0)) / 100 };
@@ -29,6 +31,7 @@
 
     function setText(id, text) { const el = document.getElementById(id); if (el) el.textContent = text; }
 
+    // Tarjetas de ventas, pedidos activos y por confirmar.
     function renderKpis() {
       const now = Date.now();
       const today = limaParts(now).day;
@@ -87,6 +90,7 @@
       });
     }
 
+    // Curva de ventas por hora.
     function renderCurve() {
       const orders = (window.ORDERS || []).filter(isSale);
       let labels, values;
@@ -124,6 +128,7 @@
       b.setAttribute('aria-pressed', String(on));
     }
 
+    // Ventas por canal de venta.
     function renderChannels() {
       const today = limaParts(Date.now()).day;
       const list = (window.ORDERS || []).filter(o => isSale(o) && limaParts(o.createdAt).day === today);
@@ -144,6 +149,7 @@
       }).join('') || '';
     }
 
+    // Ranking de los productos más vendidos.
     function renderTopProducts(period) {
       currentTopPeriod = period === 'mes' ? 'mes' : 'hoy';
       const now = limaParts(Date.now());
@@ -183,6 +189,7 @@
       return spans.length ? (spans.reduce((a, b) => a + b, 0) / spans.length / 60000).toFixed(1) + ' min' : '—';
     }
 
+    // Tiempos promedio del pedido por etapa.
     function renderSla() {
       const el = document.getElementById('dash-sla');
       if (!el) return;
@@ -198,11 +205,13 @@
         <div style="font-family:var(--font-display); font-size:22px; font-weight:800; color:#111827; margin-top:6px;">${value}</div></div>`).join('');
     }
 
+    // Dibuja todo el dashboard.
     function renderDashboard() {
       if (!document.getElementById('tab-dashboard')) return;
       renderKpis(); renderCurve(); renderChannels(); renderTopProducts(currentTopPeriod); renderSla();
     }
 
+    // Cambia el período de la curva de ventas.
     function setSalesCurvePeriod(period) {
       currentCurvePeriod = period === 'semana' ? 'semana' : 'hoy';
       renderCurve();
@@ -214,6 +223,7 @@
       resizeRafId = requestAnimationFrame(renderCurve);
     }, { passive: true });
 
+    // Convierte una calificación en estrellas.
     function starsHtml(n) {
       const cleanN = Math.max(0, Math.min(5, parseInt(n, 10) || 0));
       return '<span style="color:#F59E0B; letter-spacing:1px;">' + '★'.repeat(cleanN) + '</span><span style="color:#E5E7EB; letter-spacing:1px;">' + '★'.repeat(5 - cleanN) + '</span>';

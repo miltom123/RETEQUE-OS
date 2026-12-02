@@ -1,3 +1,4 @@
+// RF-06 / RF-08: cuentas de cliente de la app, sus direcciones e historial de pedidos.
 /**
  * Cuentas de cliente de la app móvil (RFI-01), direcciones (RFI-06) e historial (RFI-10).
  *   POST  /api/customers/register   { email, password, name, phone }
@@ -12,6 +13,7 @@ const { CustomerError } = require('../repositories/customers.repository');
 const { extractCustomerToken } = require('../customer-auth');
 const { publicOrderView } = require('../order-view');
 
+// Registro, inicio de sesión, perfil y pedidos del cliente.
 async function handleCustomers({ req, res, pathname }, deps) {
   if (!pathname.startsWith('/api/customers/')) return false;
   const { repos, customerAuth, checkCustomerLoginLimit } = deps;

@@ -1,3 +1,4 @@
+// RF-08 Seguimiento e historial: lista los pedidos del cliente y permite repetirlos.
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ClipboardList, RotateCcw, ChevronRight } from 'lucide-react';
@@ -11,6 +12,7 @@ import { itemsFromServerLines, repeatInto } from '../../lib/repeatOrder';
 import type { OrderStatus } from '../../lib/orderApi';
 
 /** Historial de pedidos y "Repetir pedido" (RFI-10). Con cuenta: del servidor; sin cuenta: de este celular. */
+// Texto que se muestra para cada estado.
 const STATUS_LABEL: Record<string, string> = {
   pending_confirmation: 'Por confirmar',
   new: 'Confirmado',
@@ -20,6 +22,7 @@ const STATUS_LABEL: Record<string, string> = {
   cancelled: 'Anulado',
 };
 
+// Fila del historial (del servidor o de este celular).
 interface Row {
   code: string;
   createdAt: string;
@@ -38,6 +41,7 @@ export const OrdersPage: React.FC = () => {
   const [serverOrders, setServerOrders] = useState<OrderStatus[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Con sesión iniciada trae los pedidos de la cuenta.
   useEffect(() => {
     if (!isAuthenticated) { setServerOrders(null); return; }
     fetchMyOrders<OrderStatus>().then(setServerOrders).catch((e) => setError(e instanceof Error ? e.message : 'No pudimos cargar tus pedidos.'));
@@ -64,6 +68,7 @@ export const OrdersPage: React.FC = () => {
       })),
   ];
 
+  // Repetir pedido: vuelve a llenar el carrito con lo pedido.
   const onRepeat = (row: Row) => {
     const added = row.repeat();
     if (added === 0) {

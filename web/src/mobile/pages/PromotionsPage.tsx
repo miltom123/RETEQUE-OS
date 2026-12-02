@@ -1,3 +1,4 @@
+// RF-06 Navegar y armar pedido en la app: promociones y combos disponibles.
 import React, { useState } from 'react';
 import { Flame, Tag } from 'lucide-react';
 import { PRODUCTS } from '../../data/catalog';
@@ -10,6 +11,7 @@ export const PromotionsPage: React.FC = () => {
   const [configProduct, setConfigProduct] = useState<Product | null>(null);
   const devicePreview = useUiStore((s) => s.devicePreview);
 
+  // Solo los productos de la categoría promociones.
   const promos = PRODUCTS.filter((p) => p.category === 'promociones');
 
   return (

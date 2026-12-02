@@ -1,3 +1,4 @@
+// RF-11 / RF-12 / RF-13 / RF-08: guarda los pedidos, su estado, el pago y el seguimiento.
 /**
  * Persistencia de pedidos en un archivo JSON con escritura por archivo temporal + rename.
  * Si el archivo no existe se crea con pedidos de demostración; si existe pero no se puede
@@ -93,6 +94,7 @@ class OrderRepository {
     this.init();
   }
 
+  // Carga los pedidos al iniciar.
   init() {
     const dataDir = path.dirname(this.filePath);
     if (!fs.existsSync(dataDir)) {
@@ -127,6 +129,7 @@ class OrderRepository {
     return this.orders.find(o => o.id === id);
   }
 
+  // Registra un pedido nuevo.
   insert(order) {
     const sanitized = normalizeOrder(order);
 
@@ -140,6 +143,7 @@ class OrderRepository {
     return sanitized;
   }
 
+  // Cambia el estado del pedido y guarda la hora de cada estado (RF-13).
   updateStatus(id, newStatus) {
     const order = this.orders.find(o => o.id === id);
     if (!order) return null;
@@ -168,6 +172,7 @@ class OrderRepository {
     return null;
   }
 
+  // Marca el pago digital como verificado (RF-12).
   verifyPayment(id) {
     const order = this.orders.find(o => o.id === id);
     if (!order) return null;
@@ -177,6 +182,7 @@ class OrderRepository {
   }
 
   // Cambios parciales que no son de estado: constancia de pago y despacho al motorizado
+  // Actualiza campos sueltos del pedido.
   patch(id, fields) {
     const order = this.orders.find(o => o.id === id);
     if (!order) return null;
@@ -189,6 +195,7 @@ class OrderRepository {
 
 const isoOrNull = value => (typeof value === 'string' && Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : null);
 
+// Limpia los datos de la constancia de pago.
 function normalizeReceipt(receipt) {
   if (!receipt || typeof receipt !== 'object') return null;
   const type = ['image/jpeg', 'image/png', 'image/webp'].includes(receipt.type) ? receipt.type : null;
@@ -196,6 +203,7 @@ function normalizeReceipt(receipt) {
 }
 
 const DISPATCH_STATUSES = ['offered', 'assigned', 'failed', 'manual'];
+// Limpia los datos del despacho al motorizado (RF-14).
 function normalizeDispatch(dispatch) {
   if (!dispatch || typeof dispatch !== 'object' || !DISPATCH_STATUSES.includes(dispatch.status)) return null;
   return {
@@ -211,6 +219,7 @@ function normalizeDispatch(dispatch) {
 }
 
 // Lo elegido en cada línea, tal como lo cotiza el servidor: sirve para repetir el pedido
+// Limpia lo elegido en el configurador (tamaño, sabores y cremas, RF-02).
 function normalizeSpec(spec) {
   if (!spec || typeof spec !== 'object') return null;
   const id = cleanId(spec.productId);
@@ -236,6 +245,7 @@ function normalizeSpec(spec) {
   return result;
 }
 
+// Limpia y completa todos los datos del pedido.
 function normalizeOrder(order) {
     // Sanitización y parseo de ítems con precisión monetaria
     const items = Array.isArray(order.items)

@@ -1,3 +1,4 @@
+// RF-17 Consultar dashboard, encuestas y reseñas: datos de ejemplo de analítica, encuestas y reseñas.
 // ===================================================
 // DATA: ANALYTICS, ORIGEN PUBLICIDAD, ENCUESTAS Y RESEÑAS
 // ===================================================

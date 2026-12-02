@@ -1,3 +1,4 @@
+// RF-03 / RF-04: pie del carrito con cupón, total y botón para registrar y enviar el pedido por WhatsApp.
 import React, { useState } from 'react';
 import { MessageCircle, CheckCircle2, Tag, X } from 'lucide-react';
 import { formatMoney } from '../../lib/money';
@@ -42,8 +43,10 @@ export const CartDrawerFooter: React.FC<CartDrawerFooterProps> = ({
   onSend,
   onClear,
 }) => {
+  // Código escrito en el campo de cupón.
   const [inputCode, setInputCode] = useState('');
 
+  // Aplica el cupón escrito (RF-04).
   const handleApply = (e: React.FormEvent) => {
     e.preventDefault();
     if (!inputCode.trim()) return;

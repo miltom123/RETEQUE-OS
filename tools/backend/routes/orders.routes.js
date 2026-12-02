@@ -1,3 +1,4 @@
+// RF-11 / RF-12 / RF-13 / RF-08: pedidos del panel (listar, registrar, cambiar estado, verificar pago) y seguimiento público.
 /**
  * /api/pedidos y /api/pedidos/:id
  * POST /api/pedidos es exclusivo del administrador (regla en app.js). El servidor fija estado,
@@ -11,6 +12,7 @@ const { canAccessOrder } = require('../auth');
 const { cashierNextStatuses } = require('../order-status');
 const { publicOrderView, staffOrderView } = require('../order-view');
 
+// Genera un código de pedido RTQ-#### que no se repita.
 async function newOrderId(ordersRepo) {
   let id;
   do { id = 'RTQ-' + crypto.randomBytes(6).toString('hex').toUpperCase(); } while (await ordersRepo.getById(id));

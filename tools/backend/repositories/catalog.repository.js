@@ -1,3 +1,4 @@
+// RF-15 Administrar carta y stock: guarda los productos de la carta en archivo.
 // Fuente Única de Verdad: Repositorio de Catálogo Maestro de Productos (data/catalog.db.json)
 const fs = require('fs');
 const crypto = require('crypto');
@@ -13,6 +14,7 @@ class CatalogRepository {
   }
 
   // Un catálogo ilegible detiene el arranque: antes quedaba vacío y el siguiente guardado lo sobrescribía
+  // Carga la carta del archivo al iniciar.
   init() {
     if (fs.existsSync(this.filePath)) {
       this.products = readJsonFile(this.filePath, { isValid: Array.isArray, expected: 'una lista de productos' });
@@ -20,6 +22,7 @@ class CatalogRepository {
     }
   }
 
+  // Guarda la carta en disco.
   saveSync() {
     const tmp = `${this.filePath}.${Date.now()}.${crypto.randomBytes(4).toString('hex')}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(this.products, null, 2), 'utf8');
@@ -34,6 +37,7 @@ class CatalogRepository {
     return this.products.find(p => p.id === id);
   }
 
+  // Crea o actualiza un producto.
   save(product) {
     const existing = this.products.find(p => p.id === sanitizeId(product.id || ''));
     const sanitized = normalizeProduct(product, existing && existing.options);
@@ -48,6 +52,7 @@ class CatalogRepository {
     return sanitized;
   }
 
+  // Cambia un producto a disponible o agotado.
   toggleStock(id, stock) {
     const p = this.products.find(prod => prod.id === id);
     if (!p) return null;
@@ -56,6 +61,7 @@ class CatalogRepository {
     return p;
   }
 
+  // Elimina un producto.
   delete(id) {
     const idx = this.products.findIndex(p => p.id === id);
     if (idx === -1) return false;
@@ -66,6 +72,7 @@ class CatalogRepository {
 }
 
 // Si el producto llega sin `options` (por ejemplo, desde el formulario del panel), se conservan las que tenía
+// Limpia y valida los datos de un producto.
 function normalizeProduct(product, existingOptions = null) {
     return {
       id: sanitizeId(product.id || `prod_${Date.now()}`),
@@ -93,6 +100,7 @@ function normalizeProduct(product, existingOptions = null) {
  */
 const OPTION_GROUPS = { presentations: 6, extras: 12, drinks: 8 };
 
+// Limpia las opciones con precio (presentaciones, extras y bebidas).
 function normalizeOptions(options) {
   if (!options || typeof options !== 'object' || Array.isArray(options)) return null;
   const result = {};

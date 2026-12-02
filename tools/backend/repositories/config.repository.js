@@ -1,3 +1,4 @@
+// RF-16 / RF-15: guarda la configuración del negocio (delivery, cupones y promociones).
 // Fuente Única de Verdad: Repositorio de Configuración del Negocio (data/store.config.json)
 const fs = require('fs');
 const crypto = require('crypto');
@@ -12,6 +13,7 @@ class ConfigRepository {
   }
 
   // Una configuración ilegible detiene el arranque: antes quedaba vacía y el siguiente guardado la sobrescribía
+  // Carga la configuración al iniciar.
   init() {
     if (fs.existsSync(this.filePath)) {
       this.config = readJsonFile(this.filePath, {
@@ -25,6 +27,7 @@ class ConfigRepository {
     return { ...this.config };
   }
 
+  // Actualiza solo los campos enviados.
   update(patch) {
     this.config = { ...this.config, ...patch };
     const tmp = `${this.filePath}.${Date.now()}.${crypto.randomBytes(4).toString('hex')}.tmp`;

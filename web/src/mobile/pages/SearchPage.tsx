@@ -1,3 +1,4 @@
+// RF-06 Navegar y armar pedido en la app: búsqueda en la carta con etiquetas sugeridas.
 import React, { useState } from 'react';
 import { Search, X, Frown } from 'lucide-react';
 import { PRODUCTS } from '../../data/catalog';
@@ -9,6 +10,7 @@ export const SearchPage: React.FC = () => {
   const [query, setQuery] = useState('');
   const [configProduct, setConfigProduct] = useState<Product | null>(null);
 
+  // Búsquedas sugeridas.
   const popularTags = [
     'Queso',
     'Promo Duo',
@@ -19,6 +21,7 @@ export const SearchPage: React.FC = () => {
     'Pastelitos',
   ];
 
+  // Filtra la carta mientras el cliente escribe.
   const trimmed = query.trim().toLowerCase();
   const results = trimmed
     ? PRODUCTS.filter((p) => {

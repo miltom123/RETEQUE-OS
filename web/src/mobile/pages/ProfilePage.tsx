@@ -1,3 +1,4 @@
+// RF-06 / RF-08: perfil del cliente (datos, dirección y accesos a favoritos y pedidos).
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -49,6 +50,7 @@ export const ProfilePage: React.FC = () => {
 
   const isIos = platform === 'ios';
 
+  // Valida y guarda los datos del perfil.
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isAuthenticated) return;
@@ -77,6 +79,7 @@ export const ProfilePage: React.FC = () => {
     }
   };
 
+  // Cierra la sesión.
   const handleLogout = async () => {
     await logout();
     showToast({ message: 'Has cerrado sesión' });

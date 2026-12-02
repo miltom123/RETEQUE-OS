@@ -1,3 +1,4 @@
+// RF-05 / RF-10 / RF-18: arma el servidor con repositorios, sesiones, límites y la lista de rutas.
 /**
  * Composición de la aplicación HTTP.
  *
@@ -43,6 +44,7 @@ const { serveStatic } = require('./routes/static.routes');
 // Constancias y despacho van antes que pedidos: usan rutas /api/pedidos/:id/... que pedidos trataría como cambio de estado.
 const API_ROUTES = [handleWhatsapp, handleReports, handleUsers, handleCaja, handleAuth, handleCustomers, handleReceipts, handleDispatch, handleOrders, handleConfig, handleCatalog, handlePublic];
 
+// Rutas reservadas al administrador (usuarios, reportes, motorizados, carta y configuración).
 function isAdminOnly(pathname, method) {
   return pathname.startsWith('/api/users') || pathname.startsWith('/api/reports') || (pathname === '/api/drivers' && method !== 'GET') ||
     (pathname === '/api/pedidos' && method === 'POST') ||
@@ -109,6 +111,7 @@ function createApp(options = {}) {
     })
   };
 
+  // Atiende cada petición: valida la sesión y los permisos y la pasa a la ruta que corresponde.
   async function routeRequest(req, res) {
     handleCors(req, res);
 
@@ -129,10 +132,12 @@ function createApp(options = {}) {
 
     const currentToken = extractToken(req);
     const currentUser = (await auth.isValidSession(currentToken)) ? auth.sessionUser(currentToken) : null;
+    // Las rutas de administrador exigen sesión y rol de administrador.
     const adminOnly = isAdminOnly(pathname, req.method);
     if (adminOnly && !currentUser) return sendJson(res, 401, { error: 'Inicia sesión.' });
     if (adminOnly && currentUser.role !== 'admin') return sendJson(res, 403, { error: 'Esta acción es exclusiva del administrador.' });
 
+    // Prueba cada ruta en orden; si ninguna responde, sirve los archivos de la web.
     const ctx = { req, res, pathname, parsedUrl, currentUser };
     for (const route of API_ROUTES) {
       if (await route(ctx, deps)) return;

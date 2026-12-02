@@ -1,3 +1,4 @@
+// RF-01 Explorar catálogo web: página de pizzas con filtro por tipo (clásicas / especiales).
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PRODUCTS } from '../data/catalog';
@@ -8,6 +9,7 @@ export const PizzasPage: React.FC = () => {
 
   const pizzas = PRODUCTS.filter((p) => p.category === 'pizzas');
 
+  // Pizzas según el subfiltro elegido.
   const filteredPizzas = pizzas.filter((p) => {
     if (subfilter === 'clasicas') return p.subcategory === 'clasicos';
     if (subfilter === 'especiales') return p.subcategory === 'especiales';

@@ -1,3 +1,4 @@
+// RF-01 Explorar catálogo web: página de bebidas con filtro por tipo.
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PRODUCTS } from '../data/catalog';
@@ -16,6 +17,7 @@ export const BebidasPage: React.FC = () => {
   const [subfilter, setSubfilter] = useState<Filter>('todas');
   const bebidas = PRODUCTS.filter((p) => p.category === 'bebidas');
 
+  // Bebidas según el filtro elegido.
   const filtered = bebidas.filter((b) => subfilter === 'todas' || b.subcategory === subfilter);
 
   return (

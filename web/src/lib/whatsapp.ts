@@ -1,3 +1,4 @@
+// RF-05 Enviar pedido por WhatsApp (web): arma y abre los enlaces de WhatsApp (con el código del pedido o el detalle completo).
 import { siteConfig } from '../config/site';
 import { formatMoney, roundMoney } from './money';
 import type { OrderDetails } from './orderApi';
@@ -7,10 +8,12 @@ export function buildWhatsAppUrl(text: string): string {
   return `https://wa.me/${siteConfig.whatsappInternational}?text=${encodeURIComponent(text)}`;
 }
 
+// Abre WhatsApp con un mensaje ya escrito.
 export function openWhatsApp(text: string): void {
   window.open(buildWhatsAppUrl(text), '_blank', 'noopener,noreferrer');
 }
 
+// Abre WhatsApp con el texto indicado o uno por defecto.
 export function openWhatsAppDirect(customText?: string): void {
   openWhatsApp(customText || '¡Hola Retequeños! Me gustaría hacer una consulta sobre su carta.');
 }

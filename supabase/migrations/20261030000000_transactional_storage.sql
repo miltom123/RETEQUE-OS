@@ -2,6 +2,7 @@
 -- Dinero NUMERIC(10,2) en todas las tablas: precisión decimal de soles sin float.
 -- Ejecutar como migración Supabase. No aplicar remotamente sin autorización.
 
+-- RF-15 / RF-16: tabla de la carta de productos.
 CREATE TABLE public.products (
   id text PRIMARY KEY CHECK (length(id) > 0),
   name text NOT NULL, icon text NOT NULL, cat text NOT NULL, qty text NOT NULL,
@@ -13,11 +14,13 @@ CREATE TABLE public.products (
 CREATE INDEX products_category_idx ON public.products(cat);
 
 -- Una sola configuración JSONB: preserva redes sociales y la mezcla superficial de PATCH.
+-- RF-16: configuración del negocio y cupones.
 CREATE TABLE public.store_config (
   id boolean PRIMARY KEY DEFAULT true CHECK (id),
   data jsonb NOT NULL CHECK (jsonb_typeof(data) = 'object')
 );
 
+-- RF-11 / RF-13: pedidos con su estado.
 CREATE TABLE public.orders (
   id text PRIMARY KEY CHECK (length(id) > 0),
   customer text, phone text,
@@ -38,6 +41,7 @@ CREATE TABLE public.orders (
 CREATE INDEX orders_date_idx ON public.orders("createdAt" DESC NULLS LAST);
 CREATE INDEX orders_status_date_idx ON public.orders(status, "createdAt" DESC NULLS LAST);
 
+-- Productos de cada pedido.
 CREATE TABLE public.order_items (
   order_id text NOT NULL REFERENCES public.orders(id) ON DELETE CASCADE,
   position integer NOT NULL CHECK (position >= 0),
@@ -50,6 +54,7 @@ CREATE TABLE public.order_items (
 );
 CREATE INDEX order_items_product_idx ON public.order_items(product_id);
 
+-- RF-10 / RF-18: usuarios del personal.
 CREATE TABLE public.staff_users (
   username text PRIMARY KEY CHECK (length(username) > 0),
   name text NOT NULL, role text NOT NULL CHECK (role IN ('admin','cashier')),
@@ -61,6 +66,7 @@ CREATE TABLE public.staff_users (
 COMMENT ON TABLE public.staff_users IS 'Scrypt existente, sin Supabase Auth. No generar cuentas predeterminadas en PostgreSQL.';
 
 -- Ninguna política pública. La API solo admite la clave service_role del servidor.
+-- Seguridad por filas: solo el servidor accede a las tablas.
 ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.store_config ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
@@ -71,6 +77,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.products, public.store_config, pu
 GRANT USAGE, SELECT ON SEQUENCE public.products_sort_order_seq, public.orders_sort_order_seq, public.staff_users_sort_order_seq TO service_role;
 
 -- Funciones SECURITY INVOKER: no elevan privilegios, con search_path fijo.
+-- Funciones que guardan y leen los pedidos y las demás operaciones.
 CREATE FUNCTION public.rtq_item_json(p public.order_items) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path = public, pg_temp AS $$
   SELECT jsonb_build_object('productId', COALESCE(p.product_id, p.original_product_id),

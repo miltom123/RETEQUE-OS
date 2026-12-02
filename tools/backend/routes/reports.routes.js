@@ -1,8 +1,10 @@
+// RF-17 Consultar dashboard: rutas de reportes de ventas y su exportación.
 // GET /api/reports y GET /api/reports/export (solo administrador; el permiso se valida en app.js)
 const { buildReport, exportReport } = require('../../reports');
 const { sendJson } = require('../http');
 const { peruDay } = require('../dates');
 
+// Devuelve el reporte o su archivo exportado según el tipo pedido.
 async function handleReports({ req, res, pathname, parsedUrl }, { repos }) {
   if (pathname !== '/api/reports' && pathname !== '/api/reports/export') return false;
   if (req.method !== 'GET') return sendJson(res, 405, { error: 'Método no permitido.' });

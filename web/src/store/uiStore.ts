@@ -1,3 +1,4 @@
+// RF-02 / RF-06: estado de la interfaz (configurador abierto, avisos y modo de visualización).
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Product } from '../data/catalog';

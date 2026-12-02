@@ -1,7 +1,9 @@
+// RF-01 Explorar catálogo web: barra de categorías que lleva a cada sección y marca la activa.
 import React, { useEffect, useState } from 'react';
 
 export type ExtraTab = 'pastelitos' | 'bebidas' | 'cremas';
 
+// Secciones de la página de inicio a las que se puede saltar.
 export const SECTION_IDS = ['sec-favoritas', 'sec-promos', 'sec-tequenos', 'sec-pizzas', 'sec-extras'] as const;
 
 const TABS: { label: string; section: (typeof SECTION_IDS)[number]; extra?: ExtraTab }[] = [
@@ -15,8 +17,10 @@ const TABS: { label: string; section: (typeof SECTION_IDS)[number]; extra?: Extr
 ];
 
 /** Altura del navbar (60) + barra de categorías (~48). */
+// Espacio que deja la barra superior al desplazarse.
 const OFFSET = 108;
 
+// Desplaza suavemente hasta la sección elegida.
 export function scrollToSection(id: string) {
   const el = document.getElementById(id);
   if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - OFFSET, behavior: 'smooth' });
@@ -31,6 +35,7 @@ interface CategoryNavProps {
 export const CategoryNav: React.FC<CategoryNavProps> = ({ extra, onSelectExtra }) => {
   const [active, setActive] = useState<string>(SECTION_IDS[0]);
 
+  // Marca como activa la categoría que se ve al hacer scroll.
   useEffect(() => {
     const onScroll = () => {
       let current: string = SECTION_IDS[0];

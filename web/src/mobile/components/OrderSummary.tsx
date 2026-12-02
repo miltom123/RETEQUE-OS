@@ -1,3 +1,4 @@
+// RF-07 Confirmar pedido desde la app: resumen de productos, descuento y total.
 import React from 'react';
 import { Tag } from 'lucide-react';
 import { formatMoney } from '../../lib/money';

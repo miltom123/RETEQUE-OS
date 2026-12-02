@@ -1,3 +1,4 @@
+// Cliente de las funciones SQL de Supabase usado cuando el almacenamiento es PostgreSQL.
 // Sin SDK ni dependencias: la transacción vive en la función SQL, no en HTTP.
 class SupabaseRpc {
   constructor(options = {}) {
@@ -16,6 +17,7 @@ class SupabaseRpc {
     this.fetch = options.fetch || globalThis.fetch;
   }
 
+  // Llama a una función SQL de Supabase.
   async call(name, args = {}) {
     let response;
     try {

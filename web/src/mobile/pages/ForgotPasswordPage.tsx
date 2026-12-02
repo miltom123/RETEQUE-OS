@@ -1,3 +1,4 @@
+// RF-06: recuperación de contraseña por correo.
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Mail, KeyRound, ArrowRight, CheckCircle2, ArrowLeft } from 'lucide-react';
@@ -11,6 +12,7 @@ export const ForgotPasswordPage: React.FC = () => {
   const [isSent, setIsSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Valida el correo y pide el enlace de recuperación.
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);

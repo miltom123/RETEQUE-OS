@@ -1,3 +1,4 @@
+// RF-08: guarda las conversaciones y mensajes de WhatsApp ligados a cada pedido.
 /**
  * Conversaciones y mensajes de WhatsApp en data/whatsapp.db.json (escritura atómica).
  * Con RTQ_STORAGE=postgres se usan las tablas whatsapp_conversations y whatsapp_messages.
@@ -30,6 +31,7 @@ class WhatsappRepository {
   }
 
   /** Guarda un mensaje recibido; devuelve false si ese wamid ya llegó antes. */
+  // Guarda un mensaje recibido.
   recordInbound({ wamid, waId, kind, text, at }) {
     if (this.messages.some(m => m.id === wamid)) return false;
     this.messages.push({ id: wamid, direction: 'in', waId, orderId: null, kind, text, status: 'received', idempotencyKey: null, createdAt: at });
@@ -42,6 +44,7 @@ class WhatsappRepository {
   }
 
   /** Crea o completa la conversación; los campos undefined no cambian. */
+  // Actualiza los datos de una conversación.
   saveConversation(waId, patch) {
     const current = this.conversations[waId] || { waId, name: '', lastInboundAt: null, handoff: false, orderId: null };
     const next = { ...current };
@@ -57,11 +60,13 @@ class WhatsappRepository {
     return m ? { ...m } : null;
   }
 
+  // Guarda un mensaje enviado con su clave de idempotencia.
   recordOutbound({ wamid, waId, orderId, kind, text, idempotencyKey, at }) {
     this.messages.push({ id: wamid, direction: 'out', waId, orderId, kind, text, status: 'sent', idempotencyKey, createdAt: at });
     this.save();
   }
 
+  // Actualiza el estado de entrega de un mensaje.
   updateMessageStatus(wamid, status) {
     const m = this.messages.find(x => x.id === wamid);
     if (!m) return false;

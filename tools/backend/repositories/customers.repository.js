@@ -1,3 +1,4 @@
+// RF-06 Navegar y armar pedido en la app: cuentas de clientes y sus direcciones.
 /**
  * Cuentas de cliente de la app (RFI-01) y sus direcciones de entrega (RFI-06).
  * Archivo JSON con escritura atómica, igual que el resto de data/. Contraseñas con scrypt.
@@ -16,10 +17,12 @@ class CustomerError extends Error {}
 
 const hashPassword = (password, salt) => crypto.scryptSync(password, salt, 64).toString('hex');
 
+// Datos del cliente que se pueden mostrar (sin contraseña).
 function publicCustomer(c) {
   return { id: c.id, email: c.email, name: c.name, phone: c.phone, addresses: c.addresses || [], createdAt: c.createdAt };
 }
 
+// Valida el nombre y el celular del cliente.
 function validateProfile({ name, phone }) {
   const cleanName = String(name || '').trim();
   if (!isValidPersonName(cleanName)) throw new CustomerError('Escribe tu nombre completo, solo con letras.');
@@ -34,6 +37,7 @@ function coordinate(value, min, max) {
   return Number.isFinite(n) && n >= min && n <= max ? Math.round(n * 1e6) / 1e6 : null;
 }
 
+// Limpia la libreta de direcciones.
 function normalizeAddresses(list) {
   if (!Array.isArray(list)) throw new CustomerError('Lista de direcciones inválida.');
   if (list.length > MAX_ADDRESSES) throw new CustomerError(`Puedes guardar hasta ${MAX_ADDRESSES} direcciones.`);
@@ -72,6 +76,7 @@ class CustomersRepository {
     return c ? publicCustomer(c) : null;
   }
 
+  // Crea una cuenta de cliente.
   register({ email, password, name, phone }) {
     const cleanEmail = String(email || '').trim().toLowerCase();
     if (!EMAIL_RE.test(cleanEmail) || cleanEmail.length > 120) throw new CustomerError('Escribe un correo electrónico válido.');
@@ -89,6 +94,7 @@ class CustomersRepository {
     return publicCustomer(customer);
   }
 
+  // Comprueba correo y contraseña.
   authenticate(email, password) {
     const c = this.customers.find(x => x.email === String(email || '').trim().toLowerCase());
     // Se calcula el hash aunque no exista la cuenta para no revelar qué correos están registrados
@@ -99,6 +105,7 @@ class CustomersRepository {
     return candidate.length === stored.length && crypto.timingSafeEqual(candidate, stored) ? publicCustomer(c) : null;
   }
 
+  // Actualiza el perfil del cliente.
   update(id, fields) {
     const c = this.customers.find(x => x.id === id);
     if (!c) throw new CustomerError('La cuenta ya no existe.');

@@ -1,3 +1,4 @@
+// RF-07 Confirmar pedido desde la app: mapa para marcar el punto de entrega.
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { LocateFixed, Minus, Plus, X } from 'lucide-react';
 
@@ -12,10 +13,12 @@ export interface LatLng {
 
 // Local de Retequeños en Tacna: centro inicial del mapa
 const TACNA: LatLng = { lat: -18.0146, lng: -70.2536 };
+// Tamaño de los cuadros y alto del mapa.
 const TILE = 256;
 const HEIGHT = 220;
 
 const worldSize = (z: number) => TILE * 2 ** z;
+// Convierten entre coordenadas y píxeles del mapa.
 function toPixel({ lat, lng }: LatLng, z: number) {
   const s = Math.sin((lat * Math.PI) / 180);
   return {
@@ -66,6 +69,7 @@ export const MapPicker: React.FC<MapPickerProps> = ({ value, onChange }) => {
   }
   const pin = value ? toPixel(value, zoom) : null;
 
+  // Al tocar el mapa fija el punto de entrega.
   const pick = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const point = toLatLng(left + e.clientX - rect.left, top + e.clientY - rect.top, zoom);
@@ -73,6 +77,7 @@ export const MapPicker: React.FC<MapPickerProps> = ({ value, onChange }) => {
     setCenter(point);
   };
 
+  // Usa el GPS del celular para ubicar al cliente.
   const locate = () => {
     setGeoError(null);
     if (!('geolocation' in navigator)) {

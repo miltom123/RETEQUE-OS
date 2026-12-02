@@ -1,3 +1,4 @@
+// RF-02 / RF-06: abre el configurador de la promo o la hoja de opciones del producto.
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';

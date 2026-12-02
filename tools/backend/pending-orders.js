@@ -1,3 +1,4 @@
+// RF-05: anula solos los pedidos web que nadie confirmó a tiempo.
 // Pedidos web que nadie confirmó: pasado el plazo se anulan solos para que la lista
 // "Por confirmar" de caja no se llene de pedidos abandonados. Quedan en el historial como anulados.
 const DEFAULT_HOURS = 12;

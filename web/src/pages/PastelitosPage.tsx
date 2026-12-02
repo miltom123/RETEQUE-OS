@@ -1,9 +1,11 @@
+// RF-01 Explorar catálogo web: página de pastelitos.
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { PRODUCTS } from '../data/catalog';
 import { ProductCard } from '../components/catalog/ProductCard';
 
 export const PastelitosPage: React.FC = () => {
+  // Solo los productos de la categoría pastelitos.
   const pastelitos = PRODUCTS.filter((p) => p.category === 'pastelitos');
 
   return (

@@ -1,3 +1,4 @@
+// RF-16 Administrar cupones y promociones: cupones y ofertas de ejemplo del panel.
 // ===================================================
 // DATA: CUPONES Y OFERTAS PROGRAMADAS
 // ===================================================

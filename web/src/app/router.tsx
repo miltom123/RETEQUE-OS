@@ -1,3 +1,4 @@
+// RF-01 / RF-06: define las rutas de la web de escritorio (/) y de la app móvil (/app/*).
 import React, { useEffect } from 'react';
 import { Routes, Route, useLocation, Navigate } from 'react-router-dom';
 import { PageContainer } from '../components/layout/PageContainer';
@@ -32,6 +33,7 @@ import { ProfilePage as MobileProfilePage } from '../mobile/pages/ProfilePage';
 import { OrdersPage as MobileOrdersPage } from '../mobile/pages/OrdersPage';
 import { OrderTrackingPage as MobileOrderTrackingPage } from '../mobile/pages/OrderTrackingPage';
 
+// Sube al inicio de la página cada vez que cambia la ruta.
 function ScrollToTop() {
   const { pathname } = useLocation();
 
@@ -51,6 +53,7 @@ function CartRedirect() {
   return <Navigate to="/" replace />;
 }
 
+// Envoltorios de diseño: escritorio (con navbar) y móvil (con barra inferior).
 const withDesktopLayout = (page: React.ReactNode) => (
   <PageContainer>{page}</PageContainer>
 );
@@ -70,6 +73,7 @@ const withMobileLayout = (
 const accountPage = (page: React.ReactNode) =>
   customerAccountsEnabled ? page : <Navigate to="/app" replace />;
 
+// Tabla de rutas: primero la app móvil, luego la web de escritorio.
 export const AppRouter: React.FC = () => {
   return (
     <>

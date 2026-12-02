@@ -1,3 +1,4 @@
+// RF-14 Despachar pedidos con n8n: ofrece el pedido al grupo, asigna al primero que acepta y avisa si nadie lo toma.
 /**
  * Despacho al motorizado automatizado con n8n (RFI-14). n8n solo envía mensajes; el backend decide.
  *
@@ -20,11 +21,13 @@ const { normalizePeruMobile, sanitizeString, cleanId } = require('./sanitize');
 const DEFAULT_ALERT_MINUTES = 5;
 const sha256 = value => crypto.createHash('sha256').update(String(value)).digest('hex');
 
+// Minutos de espera antes de alertar al operador.
 function alertMinutes(config) {
   const n = Number(config && config.dispatchAlertMinutes);
   return Number.isFinite(n) && n >= 1 && n <= 60 ? Math.round(n) : DEFAULT_ALERT_MINUTES;
 }
 
+// Motorizados que están activos.
 function activeDrivers(config) {
   return (Array.isArray(config && config.drivers) ? config.drivers : []).filter(d => d && d.active !== false);
 }
@@ -94,11 +97,13 @@ function assignedPayload(order, driver) {
   };
 }
 
+// Crea el despachador que se comunica con n8n.
 function createDispatcher({ repos, logger = console, env = process.env, fetchImpl = globalThis.fetch, timeoutMs = 8000 }) {
   const webhook = env.RTQ_N8N_WEBHOOK_URL || '';
   const token = env.RTQ_N8N_TOKEN || '';
   const publicUrl = String(env.RTQ_PUBLIC_URL || '').replace(/\/$/, '');
 
+  // Envía el aviso a n8n por webhook.
   async function send(payload) {
     if (!webhook) throw new Error('n8n no está configurado (RTQ_N8N_WEBHOOK_URL).');
     let response;
@@ -115,6 +120,7 @@ function createDispatcher({ repos, logger = console, env = process.env, fetchImp
     if (!response.ok) throw new Error(`n8n respondió ${response.status}.`);
   }
 
+  // Guarda el estado del despacho dentro del pedido.
   async function save(order, dispatch) {
     return (await repos.orders.patch(order.id, { dispatch })) || order;
   }
@@ -165,6 +171,7 @@ function createDispatcher({ repos, logger = console, env = process.env, fetchImp
     return { ok: true, order: updated, driver };
   }
 
+  // Reconoce las llamadas internas de n8n por su token de servicio.
   function isServiceRequest(req) {
     const given = String(req.headers['x-rtq-token'] || '');
     return Boolean(token) && given.length === token.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(token));

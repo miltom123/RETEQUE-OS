@@ -1,7 +1,9 @@
+// RF-10 Autenticar usuario del panel: rutas de inicio de sesión, verificación y cierre.
 // /api/auth/login, /api/auth/verify y /api/auth/logout del panel de personal
 const { extractToken, readJsonBody, sendJson } = require('../http');
 
 async function handleAuth({ req, res, pathname }, { auth }) {
+  // Inicio de sesión: revisa el bloqueo, valida usuario y contraseña y entrega la cookie de sesión.
   if (pathname === '/api/auth/login' && req.method === 'POST') {
     try {
       const clientIp = req.socket.remoteAddress || 'unknown';
@@ -33,12 +35,14 @@ async function handleAuth({ req, res, pathname }, { auth }) {
     }
   }
 
+  // Verifica si la sesión sigue vigente.
   if (pathname === '/api/auth/verify' && req.method === 'GET') {
     const token = extractToken(req);
     const isValid = await auth.isValidSession(token);
     return sendJson(res, 200, { authenticated: isValid, user: isValid ? auth.sessionUser(token) : null });
   }
 
+  // Cierra la sesión.
   if (pathname === '/api/auth/logout' && req.method === 'POST') {
     const token = extractToken(req);
     if (token) auth.revokeSession(token);

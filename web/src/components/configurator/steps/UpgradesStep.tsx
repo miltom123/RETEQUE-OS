@@ -1,3 +1,4 @@
+// RF-02: paso "Agranda tu pedido" con productos adicionales que se cobran aparte.
 import React from 'react';
 import { ChevronUp, ChevronDown, Plus } from 'lucide-react';
 import { UPGRADES } from '../configuratorData';

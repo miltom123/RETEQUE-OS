@@ -1,3 +1,4 @@
+// RF-06 Navegar y armar pedido en la app: guarda los productos favoritos del cliente.
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 

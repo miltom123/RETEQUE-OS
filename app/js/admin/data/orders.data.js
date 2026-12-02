@@ -1,3 +1,4 @@
+// RF-11 Monitorear comandas en el KDS: pedidos de ejemplo y guardado local de las comandas.
 // ===================================================
 // DATA: COMANDAS / PEDIDOS KDS (EN MEMORIA / SINCRONIZADO)
 // ===================================================

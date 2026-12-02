@@ -1,3 +1,4 @@
+// RF-02: paso para elegir las cremas incluidas en la promo.
 import React from 'react';
 import { ChevronUp, ChevronDown, Plus, Minus } from 'lucide-react';
 import { CREAMS } from '../configuratorData';

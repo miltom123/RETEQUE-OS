@@ -1,3 +1,4 @@
+// RF-11 Monitorear comandas en el KDS: trae los pedidos del servidor cada pocos segundos para mantener el monitor al día.
 // ===================================================
 // SERVICE: SINCRONIZACION EN VIVO CON API /api/pedidos
 // Con autenticación por PIN, reconexión inteligente y persistencia
@@ -12,6 +13,7 @@
   let isConnected = false;
 
   function getAdminToken() { return ''; }
+  // Actualiza el indicador "en vivo" de la barra superior.
   function updateIndicator(status, text) {
     const el = document.getElementById('topbar-live-indicator');
     if (!el) return;
@@ -54,6 +56,7 @@
   }
 
   function showAdminAuthModal() { if (window.lockAdminApp) window.lockAdminApp(); }
+  // Consulta los pedidos al servidor y actualiza el monitor.
   async function syncOrders() {
     if (isSyncing || !window.adminAuthenticated) return;
     isSyncing = true;
@@ -150,6 +153,7 @@
   });
 
   // Funciones exportadas al contexto global
+  // Inicia la consulta periódica de pedidos.
   window.startOrderSync = function() {
     syncOrders();
   };

@@ -1,3 +1,4 @@
+// RF-01 / RF-03: detalle del producto con presentación, cremas, indicaciones y botón de agregar al carrito.
 import React, { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { ShoppingCart, MessageCircle, Check } from 'lucide-react';
@@ -21,6 +22,7 @@ const CREAM_ADDONS: Record<string, string> = {
   'aji-especial': 'extra-crema-aji',
 };
 
+// Busca el producto según la URL (/producto/:slug).
 export const ProductDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const product = PRODUCTS.find((p) => p.slug === slug);
@@ -34,6 +36,7 @@ export const ProductDetailPage: React.FC = () => {
 
 type ProductType = (typeof PRODUCTS)[number];
 
+// Pantalla de detalle de un producto.
 const ProductDetail: React.FC<{ product: ProductType }> = ({ product }) => {
   const addItem = useCartStore((s) => s.addItem);
   const openCart = useCartStore((s) => s.openCart);
@@ -42,6 +45,7 @@ const ProductDetail: React.FC<{ product: ProductType }> = ({ product }) => {
   const gallery = product.gallery && product.gallery.length > 0 ? product.gallery : [product.image];
   const [activeImageIndex, setActiveImageIndex] = useState(0);
 
+  // Lo que va eligiendo el cliente: presentación, cremas, notas y cantidad.
   const [selectedPresentationId, setSelectedPresentationId] = useState<string>(
     product.presentations ? product.presentations[0].id : ''
   );
@@ -50,6 +54,7 @@ const ProductDetail: React.FC<{ product: ProductType }> = ({ product }) => {
   const [quantity, setQuantity] = useState(1);
   const [addedToast, setAddedToast] = useState(false);
 
+  // Calcula el precio unitario y el total.
   const selectedPres = product.presentations?.find((p) => p.id === selectedPresentationId);
   const baseUnitPrice = selectedPres ? selectedPres.price : product.basePrice || 0;
   const cremasPrice = selectedCremas.reduce(
@@ -82,6 +87,7 @@ const ProductDetail: React.FC<{ product: ProductType }> = ({ product }) => {
     return { ...spec, addons };
   };
 
+  // Agrega la línea al carrito (RF-03).
   const addToCart = (): boolean =>
     addItem({
       productId: product.id,
@@ -95,6 +101,7 @@ const ProductDetail: React.FC<{ product: ProductType }> = ({ product }) => {
       spec: buildSpec(),
     });
 
+  // Agrega al carrito y muestra el aviso de confirmación.
   const handleAddToCart = () => {
     if (!addToCart()) return;
     setAddedToast(true);
@@ -108,6 +115,7 @@ const ProductDetail: React.FC<{ product: ProductType }> = ({ product }) => {
     openCart();
   };
 
+  // Estructura de la pantalla: galería, opciones y botones de compra.
   return (
     <div className="space-y-8 max-w-6xl mx-auto">
       <nav className="text-xs text-neutral-400 flex items-center gap-1.5" aria-label="Ruta">

@@ -1,3 +1,4 @@
+// RF-01 Explorar catálogo web: componente raíz; al abrir la web carga el catálogo y la sesión del cliente.
 import React, { useEffect } from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import { AppRouter } from './router';
@@ -11,12 +12,14 @@ export const App: React.FC = () => {
 
   const refreshSession = useAuthStore((s) => s.refresh);
 
+  // Al iniciar: sincroniza precios y stock del servidor y valida la sesión.
   useEffect(() => {
     sync();
     // Confirma con el servidor que la sesión del cliente siga vigente y trae su perfil
     refreshSession();
   }, [sync, refreshSession]);
 
+  // Envuelve todas las pantallas con el enrutador.
   return (
     <BrowserRouter>
       <AppRouter />

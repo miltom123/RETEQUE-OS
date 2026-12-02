@@ -1,3 +1,4 @@
+// RF-05 / RF-08: WhatsApp (Meta + n8n): recibe mensajes, confirma el pedido por su código y envía avisos de estado.
 /**
  * WhatsApp Cloud API (Meta) + n8n. La API decide; n8n solo redacta y pide los envíos.
  *
@@ -25,6 +26,7 @@ class WhatsAppError extends Error {
 }
 
 /** Firma de Meta: HMAC-SHA256 del cuerpo original con el App Secret. */
+// Verifica que el mensaje venga de Meta comprobando su firma.
 function verifySignature(rawBody, header, appSecret) {
   if (!appSecret || typeof header !== 'string' || !header.startsWith('sha256=')) return false;
   const expected = crypto.createHmac('sha256', appSecret).update(rawBody).digest('hex');
@@ -34,6 +36,7 @@ function verifySignature(rawBody, header, appSecret) {
 }
 
 /** Mensajes y estados de entrega de un aviso de Meta, solo con los campos que usa el sistema. */
+// Extrae los mensajes y estados del aviso que manda Meta.
 function parseWebhook(payload) {
   const messages = [];
   const statuses = [];
@@ -70,6 +73,7 @@ const findOrderCode = text => { const m = CODE_RE.exec(String(text || '')); retu
 // El wa_id de un celular peruano es 51 + 9 dígitos
 const waIdOfPhone = phone => { const local = normalizePeruMobile(phone); return local ? '51' + local : null; };
 
+// Crea el servicio de WhatsApp con la configuración tomada del entorno.
 function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl = globalThis.fetch, now = Date.now, timeoutMs = 8000 }) {
   const graphBase = String(env.META_GRAPH_URL || `https://graph.facebook.com/${env.META_GRAPH_VERSION || 'v23.0'}`).replace(/\/$/, '');
   const phoneNumberId = env.META_PHONE_NUMBER_ID || '';
@@ -85,12 +89,14 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
     canNotify: Boolean(n8nUrl),
   };
 
+  // Reconoce las llamadas internas de n8n por su token de servicio.
   function isServiceRequest(req) {
     const given = String(req.headers['x-rtq-token'] || '');
     return Boolean(serviceToken) && given.length === serviceToken.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(serviceToken));
   }
 
   // Avisa a n8n; si n8n no está o falla, el mensaje ya quedó guardado y el pedido no cambia
+  // Avisa a n8n de un evento por webhook.
   async function notify(payload) {
     if (!n8nUrl) return false;
     try {
@@ -111,6 +117,7 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
   const insideWindow = conversation => Boolean(conversation && conversation.lastInboundAt && now() - Date.parse(conversation.lastInboundAt) < WINDOW_MS);
 
   /** Procesa un aviso de Meta ya verificado. Devuelve cuántos mensajes nuevos llegaron. */
+  // Guarda cada mensaje recibido una sola vez y avisa a n8n.
   async function handleInbound(payload) {
     const { messages, statuses } = parseWebhook(payload);
     let fresh = 0;
@@ -136,6 +143,7 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
   }
 
   /** El cliente envió el código del pedido por WhatsApp: se confirma y se liga la conversación. */
+  // Confirma el pedido "por confirmar" a partir del código RTQ y lo liga a la conversación.
   async function confirmOrder(code, waId) {
     if (!findOrderCode(code)) throw new WhatsAppError('Código de pedido inválido.');
     if (!WA_ID_RE.test(String(waId || ''))) throw new WhatsAppError('Número de WhatsApp inválido.');
@@ -171,6 +179,7 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
   }
 
   /** Lo que n8n necesita para responder: pedido ligado, ventana de 24 horas y atención humana. */
+  // Datos de la conversación y del pedido ligado para que n8n redacte la respuesta.
   async function context(waId) {
     if (!WA_ID_RE.test(String(waId || ''))) throw new WhatsAppError('Número de WhatsApp inválido.');
     const conversation = await repos.whatsapp.getConversation(String(waId));
@@ -184,6 +193,7 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
     };
   }
 
+  // Activa o desactiva la atención manual de una conversación.
   async function setHandoff(waId, active) {
     if (!WA_ID_RE.test(String(waId || ''))) throw new WhatsAppError('Número de WhatsApp inválido.');
     if (typeof active !== 'boolean') throw new WhatsAppError('Indica active: true o false.');
@@ -191,6 +201,7 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
     return { ok: true, handoff: Boolean(conversation.handoff) };
   }
 
+  // Limpia la plantilla de mensaje que pide n8n.
   function cleanTemplate(template) {
     if (!template) return null;
     const name = String(template.name || '');
@@ -203,6 +214,7 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
    * Envío pedido por n8n. Dentro de las 24 horas va el texto; fuera, la plantilla si n8n la incluyó.
    * La misma idempotencyKey nunca envía dos veces (n8n puede reintentar).
    */
+  // Envía un mensaje: texto libre dentro de las 24 horas o plantilla fuera de la ventana.
   async function send({ waId, text, template, orderId, idempotencyKey }) {
     if (!WA_ID_RE.test(String(waId || ''))) throw new WhatsAppError('Número de WhatsApp inválido.');
     const key = String(idempotencyKey || '');
@@ -247,6 +259,7 @@ function createWhatsApp({ repos, logger = console, env = process.env, fetchImpl 
   }
 
   /** Aviso a n8n de un cambio de estado; n8n decide si escribe al cliente. */
+  // Avisa a n8n cada vez que el pedido cambia de estado (seguimiento, RF-08).
   async function statusChanged(order) {
     if (!order || !n8nUrl) return false;
     const waId = waIdOfPhone(order.phone);

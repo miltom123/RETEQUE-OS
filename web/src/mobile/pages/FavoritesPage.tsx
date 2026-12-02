@@ -1,3 +1,4 @@
+// RF-06 Navegar y armar pedido en la app: lista de productos favoritos.
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, Utensils } from 'lucide-react';
@@ -11,6 +12,7 @@ export const FavoritesPage: React.FC = () => {
   const { favoriteIds } = useFavoritesStore();
   const [configProduct, setConfigProduct] = useState<Product | null>(null);
 
+  // Productos marcados como favoritos.
   const favoriteProducts = PRODUCTS.filter((p) => favoriteIds.includes(p.id));
 
   return (

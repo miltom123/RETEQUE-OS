@@ -1,3 +1,4 @@
+// Fechas en hora de Perú, usadas por el historial y los reportes (RF-08 / RF-17).
 // Día calendario en la zona horaria del negocio (America/Lima), formato AAAA-MM-DD
 function peruDay(value = Date.now()) {
   const date = new Date(value);

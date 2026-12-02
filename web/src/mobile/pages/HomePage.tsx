@@ -1,3 +1,4 @@
+// RF-06 Navegar y armar pedido en la app: pantalla de inicio con categorías y productos destacados.
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Sparkles, Flame, ArrowRight, ShieldCheck, Clock, MapPin } from 'lucide-react';
@@ -18,6 +19,7 @@ export const HomePage: React.FC = () => {
   const promos = PRODUCTS.filter((p) => p.category === 'promociones').slice(0, 3);
 
 
+  // Categorías con accesos directos al menú.
   const categories = [
     { id: 'tequenos', label: 'Tequeños', icon: '🥟', to: '/app/menu?cat=tequenos' },
     { id: 'promociones', label: 'Promos', icon: '🔥', to: '/app/promociones' },

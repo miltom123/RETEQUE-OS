@@ -1,3 +1,4 @@
+// RF-05 / RF-07: evita crear dos pedidos si el cliente reintenta el envío.
 /**
  * Resultados por clave de idempotencia, para que un reintento no cree otro pedido.
  * Vive en memoria durante 24 horas: tras reiniciar el servidor, una clave vieja se trata como nueva.
@@ -5,6 +6,7 @@
  */
 class IdempotencyConflict extends Error {}
 
+// Crea el almacén de claves de idempotencia.
 function createIdempotencyStore({ ttlMs = 24 * 60 * 60 * 1000, max = 5000 } = {}) {
   const entries = new Map(); // clave -> { expiresAt, fingerprint, promise }
 

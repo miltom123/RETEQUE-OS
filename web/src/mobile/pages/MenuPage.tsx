@@ -1,3 +1,4 @@
+// RF-06 Navegar y armar pedido en la app: menú completo por categorías con filtro de disponibles y orden por precio.
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { Search } from 'lucide-react';
@@ -25,6 +26,7 @@ export const MenuPage: React.FC = () => {
     }
   }, [catParam]);
 
+  // Categorías del menú.
   const categories = [
     { id: 'todos', label: 'Todos' },
     { id: 'tequenos', label: 'Tequeños' },
@@ -35,6 +37,7 @@ export const MenuPage: React.FC = () => {
     { id: 'cremas', label: 'Cremas' },
   ];
 
+  // Cambia de categoría y actualiza la dirección de la página.
   const handleSelectCategory = (catId: string) => {
     setActiveCategory(catId);
     if (catId === 'todos') {
@@ -45,6 +48,7 @@ export const MenuPage: React.FC = () => {
     setSearchParams(searchParams);
   };
 
+  // Productos de la categoría, solo disponibles si se pidió, y ordenados.
   const byCategory = activeCategory === 'todos' ? PRODUCTS : PRODUCTS.filter((p) => p.category === activeCategory);
   const available = onlyAvailable ? byCategory.filter((p) => !isSoldOut(p.id)) : byCategory;
   const filteredProducts =

@@ -1,3 +1,4 @@
+// Repositorios con PostgreSQL (Supabase): pedidos, clientes, constancias, carta, configuración, usuarios y WhatsApp.
 const crypto = require('crypto');
 const { SupabaseRpc } = require('./supabase-rpc');
 const { normalizeOrder, normalizeReceipt, normalizeDispatch } = require('./orders.repository');
@@ -10,6 +11,7 @@ const { staffChanges } = require('../staff-rules');
 
 // PostgreSQL devuelve las fechas con la zona del servidor (2026-11-29T20:58:30-05:00);
 // el resto del sistema y el JSON usan el formato estándar con Z
+// Convierte las fechas del pedido a formato ISO.
 function isoDates(order) {
   if (!order || typeof order !== 'object') return order;
   for (const key of ['createdAt', 'scheduledFor']) {
@@ -19,6 +21,7 @@ function isoDates(order) {
 }
 
 // Mismos métodos públicos de los repositorios JSON; en PostgreSQL devuelven promesas.
+// Pedidos en PostgreSQL (RF-11 / RF-13).
 class OrderRepository {
   constructor(db) { this.db = db; }
   async getAll() { return (await this.db.operation('orders.list')).map(isoDates); }
@@ -48,6 +51,7 @@ class OrderRepository {
 }
 
 // Cuentas de cliente con las mismas reglas que el archivo JSON (customers.repository.js)
+// Clientes en PostgreSQL (RF-06).
 class CustomersRepository {
   constructor(db) { this.db = db; }
   async find(id) {
@@ -94,6 +98,7 @@ class CustomersRepository {
 }
 
 // Fotos de constancias en la tabla order_receipts (en JSON siguen en data/receipts)
+// Constancias de pago en PostgreSQL (RF-12).
 class ReceiptsRepository {
   constructor(db) { this.db = db; }
   async save(orderId, type, buffer) {
@@ -105,6 +110,7 @@ class ReceiptsRepository {
   }
 }
 
+// Carta en PostgreSQL (RF-15).
 class CatalogRepository {
   constructor(db) { this.db = db; }
   getAll() { return this.db.operation('products.list'); }
@@ -118,12 +124,14 @@ class CatalogRepository {
   delete(id) { return this.db.operation('products.delete', { id }); }
 }
 
+// Configuración y cupones en PostgreSQL (RF-16).
 class ConfigRepository {
   constructor(db) { this.db = db; }
   get() { return this.db.operation('config.get'); }
   update(patch) { return this.db.operation('config.update', { patch }); }
 }
 
+// Usuarios del personal en PostgreSQL (RF-18).
 class UsersRepository {
   constructor(db) { this.db = db; }
   find(username) { return this.db.operation('users.find', { username: String(username || '').trim().toLowerCase() }); }
@@ -167,6 +175,7 @@ class UsersRepository {
 }
 
 // Conversaciones y mensajes de WhatsApp (tablas whatsapp_conversations y whatsapp_messages)
+// Conversaciones de WhatsApp en PostgreSQL (RF-08).
 class WhatsappRepository {
   constructor(db) { this.db = db; }
   recordInbound({ wamid, waId, kind, text, at }) { return this.db.operation('wa.inbound', { wamid, waId, kind, text, at }); }
@@ -180,6 +189,7 @@ class WhatsappRepository {
   updateMessageStatus(wamid, status) { return this.db.operation('wa.status', { wamid, status }); }
 }
 
+// Arma todos los repositorios de PostgreSQL.
 function createPostgresRepositories(options) {
   const db = new SupabaseRpc(options);
   return { orders: new OrderRepository(db), catalog: new CatalogRepository(db),

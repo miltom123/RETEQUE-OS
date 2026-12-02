@@ -1,3 +1,4 @@
+// RF-07 Confirmar pedido desde la app: elige delivery o recojo, dirección, referencia y punto en el mapa.
 import React from 'react';
 import { Bike, Store, MapPin, Info } from 'lucide-react';
 import { FulfillmentType } from '../../types/orderRequest';
@@ -40,6 +41,7 @@ export const FulfillmentSelector: React.FC<FulfillmentSelectorProps> = ({
   saveAddress = false,
   onChangeSaveAddress,
 }) => {
+  // Al elegir una dirección guardada, la copia al formulario.
   const pickSaved = (a: SavedAddress) => {
     onChangeAddress(a.address);
     onChangeReference(a.reference || '');

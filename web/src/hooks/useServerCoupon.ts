@@ -1,3 +1,4 @@
+// RF-04 Aplicar cupón en la web: mantiene el cupón del carrito y lo vuelve a validar si el carrito cambia.
 import { useCallback, useEffect, useState } from 'react';
 import type { CartItem } from '../store/cartStore';
 import { useCheckoutStore } from '../store/checkoutStore';
@@ -14,11 +15,13 @@ export interface AppliedCoupon {
  * Si el carrito o la modalidad cambian, se vuelve a consultar: un descuento por porcentaje cambia
  * con el subtotal y un cupón con monto mínimo puede dejar de aplicar.
  */
+// Devuelve el cupón aplicado, su mensaje y las acciones aplicar / quitar.
 export function useServerCoupon(items: CartItem[], mode: OrderMode, active = true) {
   const setField = useCheckoutStore((s) => s.setField);
   const [applied, setApplied] = useState<AppliedCoupon | null>(null);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
 
+  // Al abrir el carrito revalida el cupón guardado.
   useEffect(() => {
     if (!active) return;
     const stored = useCheckoutStore.getState().couponCode;
@@ -44,6 +47,7 @@ export function useServerCoupon(items: CartItem[], mode: OrderMode, active = tru
     };
   }, [items, mode, active, setField]);
 
+  // Aplica un código nuevo.
   const apply = useCallback(
     async (code: string): Promise<CouponCheck> => {
       const res = await validateCoupon(code, items, mode);
@@ -61,6 +65,7 @@ export function useServerCoupon(items: CartItem[], mode: OrderMode, active = tru
     [items, mode, setField]
   );
 
+  // Quita el cupón aplicado.
   const remove = useCallback(() => {
     setApplied(null);
     setField('couponCode', '');

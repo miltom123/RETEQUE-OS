@@ -1,3 +1,4 @@
+// RF-07 Confirmar pedido desde la app: elige el método de pago y adjunta la constancia.
 import React from 'react';
 import { Banknote, Paperclip, Smartphone, Landmark, X } from 'lucide-react';
 import { siteConfig } from '../../config/site';
@@ -14,6 +15,7 @@ interface PaymentSelectorProps {
   error?: string;
 }
 
+// Ícono de cada método de pago.
 const ICONS: Record<PayMethod, React.ElementType> = { Efectivo: Banknote, Yape: Smartphone, Plin: Smartphone, Transferencia: Landmark };
 
 export const PaymentSelector: React.FC<PaymentSelectorProps> = ({ method, onChangeMethod, receipt, onChangeReceipt, total, error }) => {

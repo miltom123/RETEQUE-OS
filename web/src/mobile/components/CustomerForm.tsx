@@ -1,3 +1,4 @@
+// RF-07 Confirmar pedido desde la app: datos de contacto del cliente (nombre, celular y observaciones).
 import React from 'react';
 import { User, Phone, FileText } from 'lucide-react';
 import { NAME_MAX, PHONE_LENGTH, sanitizeFreeText, sanitizeNameInput, sanitizePhoneInput } from '../../lib/validation';

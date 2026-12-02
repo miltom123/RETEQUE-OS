@@ -1,3 +1,4 @@
+// RF-06 Navegar y armar pedido en la app: encabezado con título, retroceso, favoritos y cuenta.
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ChevronLeft, Search, Heart, ShoppingBag, User } from 'lucide-react';

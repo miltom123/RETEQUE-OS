@@ -1,3 +1,4 @@
+// RF-06 Navegar y armar pedido en la app: marco común de las pantallas de la app (encabezado, contenido y barra inferior).
 import React, { useEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { MobileHeader } from '../components/MobileHeader';

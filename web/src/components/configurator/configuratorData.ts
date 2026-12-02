@@ -1,3 +1,4 @@
+// RF-02: opciones disponibles en el configurador (sabores, cremas, bebidas y agrandados).
 // ===================================================
 // RETEQUEÑOS - DATOS DE CONFIGURADOR DE PRODUCTOS
 // ===================================================

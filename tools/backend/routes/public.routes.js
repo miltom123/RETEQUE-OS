@@ -1,3 +1,4 @@
+// RF-05 / RF-07 / RF-04: cotiza el carrito y crea el pedido "por confirmar" con su código RTQ-####.
 /**
  * Rutas públicas de la tienda.
  * - POST /api/public/quote: cotiza el carrito con precios del servidor.
@@ -20,6 +21,7 @@ const PAY_METHODS = ['Efectivo', 'Yape', 'Plin', 'Transferencia'];
 
 class TooManyOrders extends Error {}
 
+// Carga el catálogo y los cupones para calcular precios.
 async function loadPricingData(repos) {
   const [products, config] = await Promise.all([repos.catalog.getAll(), repos.config.get()]);
   return { products, coupons: (config && config.coupons) || [], config: config || {} };
@@ -27,6 +29,7 @@ async function loadPricingData(repos) {
 
 const normalizePhone = normalizePeruMobile;
 
+// Valida nombre, celular, dirección y demás datos del cliente.
 function readCustomer(body) {
   const customer = body && typeof body.customer === 'object' && body.customer ? body.customer : {};
   const name = String(customer.name || '').trim();
@@ -84,6 +87,7 @@ function lineSpec(line) {
   };
 }
 
+// Crea el pedido web: cotiza, valida al cliente, aplica límites y lo guarda.
 async function createWebOrder(body, deps) {
   const { repos, logger } = deps;
   const pricing = await loadPricingData(repos);
@@ -153,6 +157,7 @@ async function createWebOrder(body, deps) {
   };
 }
 
+// Rutas /api/public/quote y /api/public/orders (el pedido exige clave de idempotencia).
 async function handlePublic({ req, res, pathname }, deps) {
   if (pathname !== '/api/public/quote' && pathname !== '/api/public/orders') return false;
   if (req.method !== 'POST') return sendJson(res, 405, { error: 'Método no permitido.' });

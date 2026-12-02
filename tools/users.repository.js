@@ -1,3 +1,4 @@
+// RF-18 Gestionar usuarios del sistema: cuentas del personal guardadas en archivo (contraseñas cifradas).
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -5,9 +6,11 @@ const { staffChanges } = require('./backend/staff-rules');
 const { isValidPersonName } = require('./backend/sanitize');
 
 const normalizeUsername = value => String(value || '').trim().toLowerCase();
+// Datos del usuario que se pueden mostrar (sin contraseña).
 function publicUser(user) {
   return { username: user.username, name: user.name, role: user.role, active: user.active, createdAt: user.createdAt };
 }
+// Cifra la contraseña con una sal propia.
 function passwordHash(password, salt) { return crypto.scryptSync(password, salt, 64).toString('hex'); }
 class UsersRepository {
   constructor(directory) {

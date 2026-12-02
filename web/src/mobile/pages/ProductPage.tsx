@@ -1,3 +1,4 @@
+// RF-06 Navegar y armar pedido en la app: detalle del producto con tamaño, extras, cantidad y notas.
 import React, { useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { ArrowLeft, Heart, Settings2 } from 'lucide-react';
@@ -14,6 +15,7 @@ export const ProductPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
 
+  // Busca el producto o la promo según la dirección.
   const product = PRODUCTS.find((p) => p.slug === slug || p.id === slug);
   const promo = product ? PROMOTIONS.find((p) => p.id === product.id) : undefined;
   const { isFavorite, toggleFavorite } = useFavoritesStore();
@@ -38,6 +40,7 @@ export const ProductPage: React.FC = () => {
 
   const favorited = isFavorite(product.id);
 
+  // Vuelve a la pantalla anterior.
   const handleBack = () => {
     if (window.history.length > 1 && window.history.state && window.history.state.idx > 0) {
       navigate(-1);

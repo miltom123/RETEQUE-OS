@@ -1,6 +1,8 @@
+// RF-18 Gestionar usuarios del sistema: el administrador crea, edita y activa o desactiva cuentas de caja.
 (function() {
   'use strict';
   const el = id => document.getElementById(id);
+  // Llamada a la API; si la sesión venció, vuelve al login.
   async function api(url, options) {
     const res = await fetch(url, options);
     const data = await res.json();
@@ -8,6 +10,7 @@
     if (!res.ok) throw new Error(data.error || 'No se pudo completar la acción.');
     return data;
   }
+  // Lista las cuentas del personal.
   async function loadUsers() {
     if (window.currentUser?.role !== 'admin') return;
     const rows = el('users-rows');
@@ -82,10 +85,12 @@
   }
 
   window.loadUsers = loadUsers;
+  // Activa los filtros de los campos y el formulario para crear cuentas.
   document.addEventListener('DOMContentLoaded', () => {
     el('user-name').addEventListener('input', event => { event.target.value = event.target.value.replace(/[^\p{L}\s'.-]/gu, '').replace(/\s+/g, ' ').replace(/^[\s'.-]+/, '').slice(0, 60); });
     el('user-username').addEventListener('input', event => { event.target.value = event.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 32); });
     el('users-refresh').addEventListener('click', loadUsers);
+    // Valida y crea una cuenta de caja.
     el('users-form').addEventListener('submit', async event => {
       event.preventDefault();
       if (window.currentUser?.role !== 'admin') return;

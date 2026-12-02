@@ -1,3 +1,4 @@
+// RF-03: barra fija en celular que muestra el total del carrito y lo abre.
 import React from 'react';
 import { ShoppingBag } from 'lucide-react';
 import { useCartStore } from '../../store/cartStore';

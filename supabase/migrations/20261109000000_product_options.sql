@@ -3,6 +3,7 @@
 -- Las tres funciones que listan las columnas de products se vuelven a crear con "options".
 -- No aplicar remotamente sin autorización.
 
+-- RF-02: opciones con precio por producto.
 ALTER TABLE public.products
   ADD COLUMN options jsonb CHECK (options IS NULL OR jsonb_typeof(options) = 'object');
 

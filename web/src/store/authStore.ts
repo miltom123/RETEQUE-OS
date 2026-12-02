@@ -1,3 +1,4 @@
+// RF-06 Navegar y armar pedido en la app: refleja en pantalla la sesión del cliente (iniciar, registrar y salir).
 import { create } from 'zustand';
 import { UserProfile } from '../types/auth';
 import { authService } from '../services/auth.service';

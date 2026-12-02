@@ -1,3 +1,4 @@
+// RF-07 Confirmar pedido desde la app: elige "lo antes posible" o programa fecha y hora.
 import React from 'react';
 import { CalendarClock, Zap } from 'lucide-react';
 
@@ -21,6 +22,7 @@ export function toLocalInput(ms: number): string {
 export const SCHEDULE_MIN_MS = 35 * 60 * 1000; // 5 min de margen sobre los 30 del servidor
 export const SCHEDULE_MAX_MS = 7 * 24 * 60 * 60 * 1000;
 
+// Valida la fecha programada (mínimo 30 min y máximo 7 días).
 export function scheduleError(value: string): string | undefined {
   const time = Date.parse(value);
   if (!value || !Number.isFinite(time)) return 'Elige la fecha y hora de tu pedido.';
