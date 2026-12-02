@@ -66,6 +66,11 @@ async function run() {
   assert.equal(normalizePeruMobile('812345678'), null, 'El celular debe empezar con 9');
   assert.equal(normalizePeruMobile('9123456789'), null, 'El celular tiene solo 9 dígitos');
   assert.equal(normalizePeruMobile('912345678'), '912345678');
+  assert.equal(normalizePeruMobile('911111111'), null, 'Un celular inventado no pasa');
+  assert.equal(normalizePeruMobile('999999999'), null);
+  const { hasProfanity } = require('./backend/sanitize');
+  for (const t of ['AV VETE A LA MRD', 'vete a la m r d', 'p3ndejo', 'conchatumadre', 'eres un imbécil']) assert.equal(hasProfanity(t), true, t);
+  for (const t of ['Av. Bolognesi 123', 'Calle Alto Lima 1488, cerca al mercado', 'Pinganilla 45', 'Asunción 12']) assert.equal(hasProfanity(t), false, t);
   assert.match((await a.order(cartA({ mode: 'delivery' }))).body.error, /dirección/);
   assert.match((await a.order(cartA({ items: [{ productId: 'no-existe', qty: 1 }] }))).body.error, /ya no está en la carta/);
   const forged = await a.order(cartA({ status: 'delivered', payVerified: true, channel: 'caja', total: 1, createdBy: 'administrador' }));
@@ -104,7 +109,7 @@ async function run() {
   // 3. Límite por celular
   const c = await startApp();
   const results = [];
-  for (let i = 0; i < 6; i++) results.push((await c.order(cart({ customer: { name: 'Mismo Celular', phone: '955555555' } }))).status);
+  for (let i = 0; i < 6; i++) results.push((await c.order(cart({ customer: { name: 'Mismo Celular', phone: '956784123' } }))).status);
   assert.deepEqual(results, [201, 201, 201, 201, 201, 429]);
 
   // 4. Un pedido que nadie confirma se anula solo al vencer el plazo; uno confirmado no se toca.

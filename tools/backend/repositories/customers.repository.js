@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { readJsonFile } = require('./json-file');
-const { isValidPersonName, normalizePeruMobile, sanitizeString } = require('../sanitize');
+const { isValidPersonName, normalizePeruMobile, sanitizeString, hasProfanity } = require('../sanitize');
 
 const MAX_ADDRESSES = 5;
 const EMAIL_RE = /^[^\s@<>]{1,64}@[^\s@<>]{1,190}\.[a-z]{2,}$/i;
@@ -40,6 +40,7 @@ function normalizeAddresses(list) {
   return list.map((raw, index) => {
     const address = sanitizeString(String(raw && raw.address || '')).slice(0, 200);
     if (address.length < 5) throw new CustomerError('Cada dirección debe tener al menos 5 caracteres.');
+    if (hasProfanity(address) || hasProfanity(raw && raw.label)) throw new CustomerError('Escribe la dirección sin groserías ni insultos.');
     const lat = coordinate(raw.lat, -90, 90);
     const lng = coordinate(raw.lng, -180, 180);
     return {

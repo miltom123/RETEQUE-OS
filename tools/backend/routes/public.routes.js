@@ -7,7 +7,7 @@
 const crypto = require('crypto');
 const { readJsonBody, sendJson } = require('../http');
 const { quoteCart, QuoteError } = require('../pricing');
-const { sanitizeString, isValidPersonName, normalizePeruMobile } = require('../sanitize');
+const { sanitizeString, isValidPersonName, normalizePeruMobile, hasProfanity } = require('../sanitize');
 const { IdempotencyConflict } = require('../idempotency');
 const { newOrderId } = require('./orders.routes');
 const { extractCustomerToken } = require('../customer-auth');
@@ -34,6 +34,7 @@ function readCustomer(body) {
   const phone = normalizePhone(customer.phone);
   if (!phone) throw new QuoteError('Escribe un celular válido de 9 dígitos que empiece en 9.');
   const address = sanitizeString(String(body.address || '')).slice(0, 300);
+  if (hasProfanity(name) || hasProfanity(address) || hasProfanity(body.reference) || hasProfanity(body.notes)) throw new QuoteError('Escribe tus datos sin groserías ni insultos. El motorizado y caja los leen.');
   if (body.mode === 'delivery' && address.length < 5) throw new QuoteError('Escribe la dirección para el delivery.');
   return {
     name,

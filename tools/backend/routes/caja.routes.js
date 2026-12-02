@@ -1,7 +1,7 @@
 // POST /api/caja/pedidos: pedido registrado por personal autenticado con precios tomados del catálogo
 const crypto = require('crypto');
 const { readJsonBody, sendJson } = require('../http');
-const { isValidPersonName, normalizePeruMobile } = require('../sanitize');
+const { isValidPersonName, normalizePeruMobile, hasProfanity } = require('../sanitize');
 
 async function handleCaja({ req, res, pathname, currentUser }, { repos }) {
   if (pathname !== '/api/caja/pedidos' || req.method !== 'POST') return false;
@@ -12,6 +12,7 @@ async function handleCaja({ req, res, pathname, currentUser }, { repos }) {
     const rawPhone = String(body.phone || '').trim();
     const phone = rawPhone ? normalizePeruMobile(rawPhone) : '';
     if (rawPhone && !phone) throw new Error('El celular debe tener 9 dígitos y empezar con 9.');
+    if ([body.customer, body.address, body.notes].some(hasProfanity)) throw new Error('Los datos del pedido no pueden llevar groserías ni insultos.');
     if (!['pickup', 'delivery'].includes(body.mode)) throw new Error('Modalidad inválida.');
     if (!['Efectivo', 'Yape', 'Plin', 'Transferencia'].includes(body.payMethod)) throw new Error('Selecciona el medio de pago.');
     if (!Array.isArray(body.items) || !body.items.length || body.items.length > 50) throw new Error('Agrega entre 1 y 50 productos.');
