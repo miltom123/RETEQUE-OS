@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" role="img" aria-label="Bebida">
+  <rect width="600" height="400" fill="#FBEFE6"/>
+  <circle cx="300" cy="200" r="150" fill="#F6DDCB"/>
+  <path d="M232 128h136l-16 176a18 18 0 0 1-18 16h-68a18 18 0 0 1-18-16z" fill="#fff" stroke="#C5161D" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M240 190h120l-9 114a18 18 0 0 1-18 16h-66a18 18 0 0 1-18-16z" fill="#C5161D" opacity=".88"/>
+  <path d="M300 128l34-62" stroke="#C5161D" stroke-width="12" stroke-linecap="round"/>
+  <ellipse cx="300" cy="128" rx="68" ry="9" fill="#fff" stroke="#C5161D" stroke-width="8"/>
+</svg>

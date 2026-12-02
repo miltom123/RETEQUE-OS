@@ -53,10 +53,10 @@ export const CREAMS: FlavorOption[] = [
 
 // Available drinks
 export const DRINKS: DrinkOption[] = [
-  { id: 'inka-cola-600', name: 'Inka Cola 600 ml', extraPrice: 0, image: '/assets/products/bebidas/coca-cola-600ml.jpg' },
+  { id: 'inka-cola-600', name: 'Inka Cola 600 ml', extraPrice: 0, image: '/assets/products/bebidas/bebida.svg' },
   { id: 'coca-cola-600', name: 'Coca-Cola 600 ml', extraPrice: 0, image: '/assets/products/bebidas/coca-cola-600ml.jpg' },
-  { id: 'pepsi-1l', name: 'Pepsi 1 Litro', extraPrice: 2.00, image: '/assets/products/bebidas/coca-cola-600ml.jpg' },
-  { id: 'chicha-morada', name: 'Chicha Morada Artesanal 1/2 L', extraPrice: 3.00, image: '/assets/products/bebidas/coca-cola-600ml.jpg' },
+  { id: 'pepsi-1l', name: 'Pepsi 1 Litro', extraPrice: 2.00, image: '/assets/products/bebidas/bebida.svg' },
+  { id: 'chicha-morada', name: 'Chicha Morada Artesanal 1/2 L', extraPrice: 3.00, image: '/assets/products/bebidas/bebida.svg' },
 ];
 
 // Extra upgrades

@@ -20,7 +20,7 @@ export const BEBIDAS_PRODUCTS: Product[] = [
     category: 'bebidas',
     subcategory: 'gaseosas',
     description: 'Botella personal de 600 ml helada',
-    image: '/assets/products/bebidas/coca-cola-600ml.jpg',
+    image: '/assets/products/bebidas/bebida.svg',
     basePrice: 5.00,
   },
   {
@@ -30,7 +30,7 @@ export const BEBIDAS_PRODUCTS: Product[] = [
     category: 'bebidas',
     subcategory: 'gaseosas',
     description: 'Botella de 1 Litro',
-    image: '/assets/products/bebidas/coca-cola-600ml.jpg',
+    image: '/assets/products/bebidas/bebida.svg',
     basePrice: 6.00,
   },
   {
@@ -40,7 +40,7 @@ export const BEBIDAS_PRODUCTS: Product[] = [
     category: 'bebidas',
     subcategory: 'gaseosas',
     description: 'Botella familiar de 2 Litros',
-    image: '/assets/products/bebidas/coca-cola-600ml.jpg',
+    image: '/assets/products/bebidas/bebida.svg',
     basePrice: 8.00,
   },
   {
@@ -50,7 +50,7 @@ export const BEBIDAS_PRODUCTS: Product[] = [
     category: 'bebidas',
     subcategory: 'artesanales',
     description: 'Chicha morada artesanal con fruta y canela',
-    image: '/assets/products/bebidas/coca-cola-600ml.jpg',
+    image: '/assets/products/bebidas/bebida.svg',
     basePrice: 8.00,
   },
   {
@@ -60,7 +60,7 @@ export const BEBIDAS_PRODUCTS: Product[] = [
     category: 'bebidas',
     subcategory: 'artesanales',
     description: 'Chicha morada artesanal en jarra de 1L',
-    image: '/assets/products/bebidas/coca-cola-600ml.jpg',
+    image: '/assets/products/bebidas/bebida.svg',
     basePrice: 15.00,
   },
   {
@@ -70,7 +70,7 @@ export const BEBIDAS_PRODUCTS: Product[] = [
     category: 'bebidas',
     subcategory: 'artesanales',
     description: 'Limonada fresca natural',
-    image: '/assets/products/bebidas/coca-cola-600ml.jpg',
+    image: '/assets/products/bebidas/bebida.svg',
     basePrice: 8.00,
   },
   {
@@ -80,7 +80,7 @@ export const BEBIDAS_PRODUCTS: Product[] = [
     category: 'bebidas',
     subcategory: 'artesanales',
     description: 'Limonada fresca natural de 1L',
-    image: '/assets/products/bebidas/coca-cola-600ml.jpg',
+    image: '/assets/products/bebidas/bebida.svg',
     basePrice: 15.00,
   },
   {
@@ -90,7 +90,7 @@ export const BEBIDAS_PRODUCTS: Product[] = [
     category: 'bebidas',
     subcategory: 'artesanales',
     description: 'Botella de agua purificada',
-    image: '/assets/products/bebidas/coca-cola-600ml.jpg',
+    image: '/assets/products/bebidas/bebida.svg',
     basePrice: 4.50,
   },
   {
@@ -100,7 +100,7 @@ export const BEBIDAS_PRODUCTS: Product[] = [
     category: 'bebidas',
     subcategory: 'calientes',
     description: 'Manzanilla, anís o té caliente',
-    image: '/assets/products/bebidas/coca-cola-600ml.jpg',
+    image: '/assets/products/bebidas/bebida.svg',
     basePrice: 3.50,
   },
 
