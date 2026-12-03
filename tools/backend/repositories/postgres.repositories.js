@@ -109,6 +109,18 @@ class ReceiptReviewsRepository {
   resolve(id, { status, orderId = null, by = null, at }) { return this.db.operation('reviews.resolve', { id, status, orderId, by, at }); }
 }
 
+// Celulares con la app instalada y campañas push (tablas push_devices y push_campaigns, función rtq_push)
+class PushRepository {
+  constructor(db) { this.db = db; }
+  register({ token, platform = 'android', appVersion = '' }) { return this.db.push('devices.register', { token, platform, appVersion }); }
+  async unregister(token) { return Boolean(await this.db.push('devices.unregister', { token })); }
+  async listTokens() { return (await this.db.push('devices.tokens')) || []; }
+  async count() { return Number(await this.db.push('devices.count')) || 0; }
+  async removeTokens(tokens) { return tokens && tokens.length ? Number(await this.db.push('devices.remove', { tokens })) || 0 : 0; }
+  logCampaign(campaign) { return this.db.push('campaigns.log', campaign); }
+  async listCampaigns(limit = 20) { return (await this.db.push('campaigns.list', { limit })) || []; }
+}
+
 // Fotos de constancias en la tabla order_receipts (en JSON siguen en data/receipts)
 class ReceiptsRepository {
   constructor(db) { this.db = db; }
@@ -201,6 +213,6 @@ function createPostgresRepositories(options) {
   const db = new SupabaseRpc(options);
   return { orders: new OrderRepository(db), catalog: new CatalogRepository(db),
     config: new ConfigRepository(db), users: new UsersRepository(db),
-    customers: new CustomersRepository(db), receipts: new ReceiptsRepository(db), receiptReviews: new ReceiptReviewsRepository(db), whatsapp: new WhatsappRepository(db) };
+    customers: new CustomersRepository(db), receipts: new ReceiptsRepository(db), receiptReviews: new ReceiptReviewsRepository(db), whatsapp: new WhatsappRepository(db), push: new PushRepository(db) };
 }
-module.exports = { OrderRepository, CatalogRepository, ConfigRepository, UsersRepository, CustomersRepository, ReceiptsRepository, ReceiptReviewsRepository, WhatsappRepository, createPostgresRepositories };
+module.exports = { PushRepository, OrderRepository, CatalogRepository, ConfigRepository, UsersRepository, CustomersRepository, ReceiptsRepository, ReceiptReviewsRepository, WhatsappRepository, createPostgresRepositories };

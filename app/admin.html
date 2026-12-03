@@ -705,7 +705,7 @@
               <div>
                 <div class="co-form-title" id="form-coupon-title">Crear / Editar cupón</div>
                 <div class="co-form-sub">Completa la información y configura las reglas de tu promoción.</div>
-                <div class="co-form-sub" style="color:#92400E;">La tienda aplica código, monto fijo o porcentaje, pedido mínimo, estado y fechas. Segmento, horario, límite de usos y push todavía no se aplican.</div>
+                <div class="co-form-sub" style="color:#92400E;">La tienda aplica código, monto fijo o porcentaje, pedido mínimo, estado y fechas. Segmento, horario y límite de usos todavía no se aplican. El aviso push va a todos los celulares con la app instalada.</div>
               </div>
             </div>
 
@@ -850,12 +850,12 @@
 
                 <div class="co-toggle-item">
                   <label class="switch">
-                    <input type="checkbox" id="form-send-push" checked>
+                    <input type="checkbox" id="form-send-push">
                     <span class="slider"></span>
                   </label>
                   <div class="co-toggle-info">
                     <span class="co-toggle-title">Enviar notificación push</span>
-                    <span class="co-toggle-desc">Notificar a la base seleccionada</span>
+                    <span class="co-toggle-desc">Avisa a todos los celulares con la app (te pide confirmar antes de enviar)</span>
                   </div>
                 </div>
 
@@ -1129,50 +1129,28 @@
                 <div class="form-group">
                   <label class="form-label">Destino al Tocar la Notificación</label>
                   <select class="form-control" id="push-target-screen">
-                    <option value="12">Pantalla 12 · Promociones y Cupones</option>
-                    <option value="08">Pantalla 08 · Menú Completo</option>
-                    <option value="09">Pantalla 09 · Tequeños de queso</option>
-                    <option value="10">Pantalla 10 · Promo Duo (agregar al carrito)</option>
-                    <option value="22">Pantalla 22 · Encuesta post-pedido (cupón ENCUESTA3)</option>
+                    <option value="/app">Inicio de la tienda</option>
+                    <option value="/app/promociones">Promos y combos</option>
+                    <option value="/app/menu">Menú completo</option>
+                    <option value="/app/carrito">Carrito de pedido</option>
                   </select>
                 </div>
 
                 <div class="form-group">
-                  <label class="form-label">Segmento de Usuarios</label>
-                  <select class="form-control">
-                    <option>Todos los clientes (1,240 usuarios en Tacna)</option>
-                    <option>Clientes VIP (> 5 pedidos)</option>
-                    <option>Inactivos (+10 días sin pedir)</option>
-                  </select>
+                  <label class="form-label">A quién le llega</label>
+                  <div id="push-status" class="form-control" style="height:auto; line-height:1.4;">Consultando…</div>
                 </div>
               </div>
 
               <button type="submit" class="btn btn-primary" style="width:100%; margin-top:8px;">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
-                <span>Enviar Notificación Push Ahora</span>
+                <span id="push-send-label">Enviar notificación ahora</span>
               </button>
             </form>
 
             <div style="margin-top:24px; padding-top:20px; border-top:1px solid var(--border);">
               <div style="font-weight:700; font-size:13.5px; margin-bottom:12px;">Historial de Campañas Recientes</div>
-              <div style="font-size:12.5px; color:var(--text-muted); display:flex; flex-direction:column; gap:8px;">
-                <div style="display:flex; justify-content:space-between; padding:8px 10px; background:var(--surface-subtle); border-radius:6px;">
-                  <span>🔔 <em>"Tu pedido está en camino"</em> (Transaccional)</span>
-                  <span style="color:var(--success); font-weight:600;">99.8% entregada</span>
-                </div>
-                <div style="display:flex; justify-content:space-between; padding:8px 10px; background:var(--surface-subtle); border-radius:6px;">
-                  <span>🔔 <em>"Promo del día: Promo Duo a S/ 35.90"</em> (Hace 40 min · abre el carrito)</span>
-                  <span style="color:var(--primary); font-weight:600;">612 aperturas · 41 pedidos</span>
-                </div>
-                <div style="display:flex; justify-content:space-between; padding:8px 10px; background:var(--surface-subtle); border-radius:6px;">
-                  <span>🔔 <em>"¡Martes de Retequeños!"</em> (Hace 3 horas)</span>
-                  <span style="color:var(--primary); font-weight:600;">1,180 aperturas (48%)</span>
-                </div>
-                <div style="display:flex; justify-content:space-between; padding:8px 10px; background:var(--surface-subtle); border-radius:6px;">
-                  <span>🔔 <em>"Cuéntanos cómo estuvo y gana S/ 3.00"</em> (Ayer · encuesta post-pedido)</span>
-                  <span style="color:var(--success); font-weight:600;">34 respuestas · 31 cupones</span>
-                </div>
-              </div>
+              <div id="push-history" style="font-size:12.5px; color:var(--text-muted); display:flex; flex-direction:column; gap:8px;">Consultando…</div>
             </div>
           </div>
 
@@ -1185,8 +1163,8 @@
             <div class="phone-mock">
               <div class="phone-screen">
                 <div class="phone-notch"></div>
-                <div style="font-size:38px; font-weight:300; font-family:var(--font-display); margin-bottom:20px;">20:34</div>
-                <div style="font-size:12px; opacity:0.8; margin-bottom:30px;">Martes, 2 de Septiembre</div>
+                <div id="push-preview-clock" style="font-size:38px; font-weight:300; font-family:var(--font-display); margin-bottom:20px;">20:34</div>
+                <div id="push-preview-date" style="font-size:12px; opacity:0.8; margin-bottom:30px;">Martes, 2 de Septiembre</div>
 
                 <div class="push-bubble">
                   <div class="push-bubble-header">
@@ -1583,8 +1561,8 @@
   <script src="js/admin/modules/dashboard.module.js?v=panel-crud1"></script>
   <script src="js/admin/modules/kanban.module.js?v=panel-crud1"></script>
   <script src="js/admin/modules/catalog.module.js?v=panel-crud1"></script>
-  <script src="js/admin/modules/promos.module.js?v=panel-crud2"></script>
-  <script src="js/admin/modules/customers.module.js?v=panel-crud1"></script>
+  <script src="js/admin/modules/promos.module.js?v=panel-crud3"></script>
+  <script src="js/admin/modules/customers.module.js?v=panel-crud2"></script>
   <script src="js/admin/modules/surveys.module.js?v=panel-crud1"></script>
 
   <!-- App Bootstrap & Orchestration -->

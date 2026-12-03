@@ -16,8 +16,11 @@ services:
       RTQ_PUBLIC_URL: https://${API_HOST}
       WAHA_URL: http://waha:3000
       WAHA_SESSION: default
+      # Notificaciones push: cuenta de servicio de Firebase (si el archivo no existe, el panel avisa que falta configurarla)
+      FCM_SERVICE_ACCOUNT_FILE: /run/secrets/firebase-service-account.json
     volumes:
       - api-data:/app/data
+      - ./secrets:/run/secrets:ro
     depends_on:
       - waha
     mem_limit: 512m

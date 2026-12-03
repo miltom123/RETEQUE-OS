@@ -32,3 +32,8 @@ supabase/.branches/
 
 # APK de Android: se genera con android/compilar-apk.sh
 android/build/
+
+# Cuenta de servicio de Firebase (notificaciones push): vive solo en el servidor, nunca en el repositorio
+deploy/aws/secrets/
+**/firebase-adminsdk*.json
+**/*service-account*.json

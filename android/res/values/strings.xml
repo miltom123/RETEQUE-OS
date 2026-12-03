@@ -6,4 +6,6 @@
     <string name="sin_conexion">No pudimos conectar con Retequeños. Revisa tu internet y vuelve a intentar.</string>
     <string name="reintentar">Reintentar</string>
     <string name="sin_app">No hay una aplicación para abrir ese enlace.</string>
+    <string name="canal_cupones">Cupones y promociones</string>
+    <string name="canal_cupones_desc">Avisos de cupones y promociones de Retequeños</string>
 </resources>

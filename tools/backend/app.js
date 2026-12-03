@@ -29,6 +29,9 @@ const { handlePublic } = require('./routes/public.routes');
 const { handleCustomers } = require('./routes/customers.routes');
 const { handleReceipts } = require('./routes/receipts.routes');
 const { handleDispatch } = require('./routes/dispatch.routes');
+const { handlePush } = require('./routes/push.routes');
+const { createPush } = require('./fcm');
+const { PushRepository } = require('./repositories/push.repository');
 const { CustomersRepository } = require('./repositories/customers.repository');
 const { ReceiptsRepository, ReceiptReviewsRepository } = require('./repositories/receipts.repository');
 const { createCustomerAuth, loadSecret } = require('./customer-auth');
@@ -41,13 +44,14 @@ const { serveStatic } = require('./routes/static.routes');
 // El orden importa: reproduce la cadena de if de la versión monolítica, incluidos los casos
 // en que un método no contemplado continúa hacia la siguiente ruta y termina en estáticos.
 // Constancias y despacho van antes que pedidos: usan rutas /api/pedidos/:id/... que pedidos trataría como cambio de estado.
-const API_ROUTES = [handleWhatsapp, handleReports, handleUsers, handleCaja, handleAuth, handleCustomers, handleReceipts, handleDispatch, handleOrders, handleConfig, handleCatalog, handlePublic];
+const API_ROUTES = [handleWhatsapp, handleReports, handleUsers, handleCaja, handleAuth, handleCustomers, handleReceipts, handleDispatch, handlePush, handleOrders, handleConfig, handleCatalog, handlePublic];
 
 function isAdminOnly(pathname, method) {
   return pathname.startsWith('/api/users') || pathname.startsWith('/api/reports') || (pathname === '/api/drivers' && method !== 'GET') ||
     (pathname === '/api/pedidos' && method === 'POST') ||
     (pathname.startsWith('/api/catalog') && method !== 'GET') ||
-    (pathname === '/api/config' && method !== 'GET');
+    (pathname === '/api/config' && method !== 'GET') ||
+    pathname.startsWith('/api/push');
 }
 
 function createApp(options = {}) {
@@ -77,7 +81,8 @@ function createApp(options = {}) {
     const receipts = new ReceiptsRepository(paths.dataDir);
     const receiptReviews = new ReceiptReviewsRepository(paths.dataDir);
     const whatsapp = new WhatsappRepository(paths.dataDir);
-    repos = { users, config, catalog, orders, customers, receipts, receiptReviews, whatsapp };
+    const push = new PushRepository(paths.dataDir);
+    repos = { users, config, catalog, orders, customers, receipts, receiptReviews, whatsapp, push };
   }
 
   // Clientes y constancias van al mismo almacenamiento que los pedidos (archivos o PostgreSQL)
@@ -100,6 +105,10 @@ function createApp(options = {}) {
     customerAuth: createCustomerAuth({ secret: () => loadSecret(paths.dataDir, options.secret || process.env.RTQ_SECRET), now: options.now }),
     checkCustomerLoginLimit: createRateLimiter({ max: 10, windowMs: 10 * 60 * 1000, message: 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.' }),
     checkReceiptLimit: createRateLimiter({ max: 10, windowMs: 10 * 60 * 1000, message: 'Demasiados envíos de constancia. Espera unos minutos.' }),
+    // La IP que ve la API detrás del proxy es la misma para todos: el tope de altas de celulares es holgado a propósito
+    checkPushRegisterLimit: createRateLimiter({ max: 600, windowMs: 10 * 60 * 1000, message: 'Demasiadas altas seguidas. Inténtalo más tarde.' }),
+    checkPushSendLimit: createRateLimiter({ max: 20, windowMs: 60 * 60 * 1000, message: 'Enviaste muchos avisos seguidos. Espera un rato para no molestar a tus clientes.' }),
+    push: options.push || createPush({ env: options.env || process.env, fetchImpl: options.fetch, logger, now: options.now }),
     checkTakeLimit: createRateLimiter({ max: 20, windowMs: 10 * 60 * 1000, message: 'Demasiados intentos. Espera unos minutos.' }),
     whatsapp: createWhatsApp({ repos, logger, env: options.env || process.env, fetchImpl: options.fetch, now: options.now }),
     expirePendingOrders: createPendingExpiry({

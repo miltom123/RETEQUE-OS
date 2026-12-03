@@ -111,7 +111,27 @@ public class MainActivity extends Activity {
             }
         });
 
-        if (state == null || web.restoreState(state) == null) web.loadUrl(home);
+        // Notificaciones: se prepara el aviso de cupones y, si la app se abrió tocando uno, se va a su página
+        PushSetup.start(this);
+        String target = targetFromIntent(getIntent());
+        if (target != null) web.loadUrl(target);
+        else if (state == null || web.restoreState(state) == null) web.loadUrl(home);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String target = targetFromIntent(intent);
+        if (target != null) web.loadUrl(target);
+    }
+
+    /** Página de la tienda indicada por una notificación (solo una ruta relativa); cualquier otra cosa se ignora. */
+    private String targetFromIntent(Intent intent) {
+        String path = intent == null ? null : intent.getStringExtra("url");
+        if (path == null || path.startsWith("//") || !path.matches("/[A-Za-z0-9._~/?=&%-]{0,200}")) return null;
+        Uri base = Uri.parse(home);
+        return base.getScheme() + "://" + base.getAuthority() + path;
     }
 
     /** Las páginas de la tienda se quedan dentro; cualquier otro enlace se abre en su aplicación. */

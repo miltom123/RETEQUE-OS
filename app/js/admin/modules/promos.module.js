@@ -330,6 +330,28 @@
       };
     }
 
+    // Si el interruptor "Enviar notificación push" está activo y el cupón rige desde hoy, avisa a los celulares con la app (pide confirmar)
+    async function sendCouponPush(coupon) {
+      const box = document.getElementById('form-send-push');
+      if (!box || !box.checked) return;
+      if (!coupon.active || (coupon.startDate && coupon.startDate > peruToday())) { showToast('ℹ️ El aviso push solo se envía con cupones activos desde hoy; este no se avisó.'); return; }
+      const off = coupon.type === 'percent' ? `${coupon.value}%` : `S/ ${Number(coupon.value).toFixed(2)}`;
+      const minimum = coupon.minOrder ? ` En pedidos desde S/ ${Number(coupon.minOrder).toFixed(2)}.` : '';
+      const until = coupon.endDate ? ` Válido hasta ${toDmy(coupon.endDate)}.` : '';
+      const title = `Nuevo cupón: ${coupon.name || coupon.code}`.slice(0, 65);
+      const body = `Usa el código ${coupon.code} y obtén ${off} de descuento.${minimum}${until}`.slice(0, 240);
+      if (!window.confirm(`¿Avisar este cupón por notificación a todos los celulares con la app?
+
+${title}
+${body}`)) return;
+      try {
+        const res = await fetch('/api/push/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, body, url: '/app/carrito' }) });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401 && window.lockAdminApp) { window.lockAdminApp(); return; }
+        showToast(res.ok ? `🔔 Aviso enviado: ${data.sent} entregados.` : `⚠️ El cupón se guardó, pero el aviso no salió: ${data.error || 'error del servidor'}`);
+      } catch { showToast('⚠️ El cupón se guardó, pero no se pudo enviar el aviso.'); }
+    }
+
     async function saveCouponFromForm(statusOverride) {
       let coupon;
       try { coupon = couponFromForm(statusOverride); } catch (error) { showToast(`⚠️ ${error.message}`); return; }
@@ -342,6 +364,7 @@
         : [coupon, ...serverCoupons];
       const saved = await saveServerCoupons(list, editing ? `✅ Cupón "${coupon.code}" actualizado.` : `⚡ Cupón "${coupon.code}" creado.`);
       if (!saved) return;
+      await sendCouponPush(coupon);
       editingCouponCode = null;
       document.getElementById('form-coupon-title').textContent = 'Crear / Editar cupón';
       setDefaultCouponDates();

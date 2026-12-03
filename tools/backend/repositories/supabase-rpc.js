@@ -55,5 +55,10 @@ class SupabaseRpc {
   operation(operation, payload = {}) {
     return this.call('rtq_repository', { p_operation: operation, p_payload: payload });
   }
+
+  // Notificaciones push: viven en su propia función SQL (rtq_push)
+  push(operation, payload = {}) {
+    return this.call('rtq_push', { p_operation: operation, p_payload: payload });
+  }
 }
 module.exports = { SupabaseRpc };

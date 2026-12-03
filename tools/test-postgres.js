@@ -45,7 +45,7 @@ function sql(query, asService = true) {
   });
 }
 async function reset(snapshot) {
-  return JSON.parse(await sql(`TRUNCATE public.order_items,public.orders,public.products,public.staff_users,public.store_config RESTART IDENTITY CASCADE; SET LOCAL ROLE service_role; SELECT public.rtq_import_snapshot(${literal(snapshot)})`,false));
+  return JSON.parse(await sql(`TRUNCATE public.order_items,public.orders,public.products,public.staff_users,public.store_config,public.push_devices,public.push_campaigns RESTART IDENTITY CASCADE; SET LOCAL ROLE service_role; SELECT public.rtq_import_snapshot(${literal(snapshot)})`,false));
 }
 async function freePort() {
   const server=net.createServer(); await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -83,6 +83,9 @@ async function run() {
       else if(req.url==='/rest/v1/rpc/rtq_repository') {
         const operation="'"+String(input.p_operation).replace(/'/g,"''")+"'";
         value=JSON.parse(await sql(`SELECT public.rtq_repository(${operation},${literal(input.p_payload)})`));
+      } else if(req.url==='/rest/v1/rpc/rtq_push') {
+        const operation="'"+String(input.p_operation).replace(/'/g,"''")+"'";
+        value=JSON.parse(await sql(`SELECT public.rtq_push(${operation},${literal(input.p_payload)})`));
       } else throw new Error('RPC de prueba desconocido');
       res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify(value));
     } catch(error) {res.writeHead(400,{'Content-Type':'application/json'});res.end(JSON.stringify({code:error.code||'22023'}));}
@@ -117,8 +120,8 @@ async function run() {
   console.log('Rollback de pedido/ítems e importación, fecha ausente y FK desconocida: PASS');
   const security=JSON.parse(await sql(`SELECT json_build_object('rls',(SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND c.relrowsecurity), 'policies',(SELECT count(*) FROM pg_policies WHERE schemaname='public'), 'publicAccess',has_table_privilege('anon','public.orders','SELECT'), 'publicRPC',has_function_privilege('authenticated','public.rtq_repository(text,jsonb)','EXECUTE'))`,false));
   // Las nueve tablas (incluidas clientes, constancias y WhatsApp) con RLS y sin políticas públicas
-  assert.deepEqual(security,{rls:10,policies:0,publicAccess:false,publicRPC:false});
-  assert.equal(await sql(`SELECT has_table_privilege('anon','public.customers','SELECT') OR has_table_privilege('anon','public.order_receipts','SELECT') OR has_table_privilege('anon','public.whatsapp_messages','SELECT') OR has_table_privilege('anon','public.receipt_reviews','SELECT')`,false),'f','Clientes y constancias no son públicos');
+  assert.deepEqual(security,{rls:12,policies:0,publicAccess:false,publicRPC:false});
+  assert.equal(await sql(`SELECT has_table_privilege('anon','public.customers','SELECT') OR has_table_privilege('anon','public.order_receipts','SELECT') OR has_table_privilege('anon','public.whatsapp_messages','SELECT') OR has_table_privilege('anon','public.receipt_reviews','SELECT') OR has_table_privilege('anon','public.push_devices','SELECT') OR has_table_privilege('authenticated','public.push_campaigns','SELECT') OR has_function_privilege('anon','public.rtq_push(text,jsonb)','EXECUTE') OR has_function_privilege('authenticated','public.rtq_push(text,jsonb)','EXECUTE')`,false),'f','Clientes, constancias y dispositivos de push no son públicos');
   await assert.rejects(sql("SET LOCAL ROLE anon; SELECT * FROM public.orders",false));
   await assert.rejects(sql("SET LOCAL ROLE authenticated; SELECT public.rtq_snapshot()",false));
   assert.equal(await sql('GRANT SELECT ON public.orders TO anon; SET LOCAL ROLE anon; SELECT count(*) FROM public.orders; RESET ROLE; REVOKE SELECT ON public.orders FROM anon',false),'0');
@@ -160,7 +163,7 @@ async function run() {
   assert.equal(await sql("SELECT md5((COALESCE((SELECT jsonb_agg(to_jsonb(o)) FROM public.orders o),'[]'::jsonb) || COALESCE((SELECT jsonb_agg(to_jsonb(u)) FROM public.staff_users u),'[]'::jsonb))::text)"),privateBefore);
   console.log('Carga de carta y configuración como SQL para el editor: PASS');
   const env={...process.env,RTQ_STORAGE:'postgres',SUPABASE_URL:url,SUPABASE_SECRET_KEY:'',SUPABASE_SERVICE_ROLE_KEY:key,RTQ_TEST_SQL_BRIDGE:url,RTQ_TEST_SUPABASE_LOCAL:''};
-  for(const name of ['test-backend.js','test-system.js','test-access.js','test-reports.js','test-pricing.js','test-web-orders.js','test-requirements.js','test-whatsapp.js','test-ai.js','test-whatsapp-carta.js','test-ia-respaldo.js','test-despacho.js','test-capturas.js','test-whatsapp-pausa.js']) await suite(name,env);
+  for(const name of ['test-backend.js','test-system.js','test-access.js','test-reports.js','test-pricing.js','test-web-orders.js','test-requirements.js','test-whatsapp.js','test-ai.js','test-whatsapp-carta.js','test-ia-respaldo.js','test-despacho.js','test-capturas.js','test-whatsapp-pausa.js','test-push.js']) { if (process.env.RTQ_PG_ONLY && !process.env.RTQ_PG_ONLY.split(',').includes(name)) continue; await suite(name,env); }
 }
 run().catch(error=>{console.error(error.message);process.exitCode=1;}).finally(async()=>{
   if(gateway) await new Promise(resolve=>gateway.close(resolve));
